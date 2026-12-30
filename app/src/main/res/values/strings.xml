@@ -15,7 +15,7 @@
     <string name="active_package_label">Foreground Package</string>
     <string name="active_package_unknown">Waiting for window event…</string>
     <string name="persona_section_title">Voice Persona</string>
-    <string name="gender_section_title">Voice Timber</string>
+    <string name="gender_section_title">Voice Timbre</string>
     <string name="command_section_title">Command Dispatch</string>
     <string name="command_input_hint">কমান্ড (back, home) বা Elena-কে যেকোনো প্রশ্ন লিখুন…</string>
     <string name="dispatch_button">Execute</string>

@@ -52,7 +52,7 @@ class Step2TtsManager(
               ready =
                 r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
               if (!ready) {
-                tts?.language = Locale.getDefault()
+                tts?.setLanguage(Locale.getDefault())
                 ready = true
               }
               tts?.setOnUtteranceProgressListener(
@@ -118,7 +118,7 @@ class Step2TtsManager(
 
   private fun applyVoiceGender(engine: TextToSpeech, profile: VoiceProfile) {
     runCatching {
-      val currentLocale = engine.language ?: Locale.getDefault()
+      val currentLocale = engine.voice?.locale ?: Locale.getDefault()
       val voices = engine.voices ?: return
       val matchingLocaleVoices =
         voices.filter { it.locale?.language == currentLocale.language && !it.isNetworkConnectionRequired }

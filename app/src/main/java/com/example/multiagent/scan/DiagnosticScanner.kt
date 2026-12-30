@@ -52,7 +52,7 @@ class DiagnosticScanner(
 
     val downloadsPath = downloads?.absolutePath.orEmpty()
     val canReadDownloads = downloads != null && downloads.exists() && downloads.canRead()
-    val files = if (canReadDownloads) downloads?.listFiles().orEmpty() else emptyArray()
+    val files = if (canReadDownloads) downloads.listFiles().orEmpty() else emptyArray()
 
     if (!canReadDownloads) {
       notes.add("Downloads ফোল্ডারে রিড অ্যাক্সেস নেই (Scoped Storage/SAF লাগবে)।")

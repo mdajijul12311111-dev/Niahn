@@ -49,7 +49,7 @@ abstract class SecurityAuditDatabase : RoomDatabase() {
                 SecurityAuditDatabase::class.java,
                 "security_audit.db",
               )
-              .fallbackToDestructiveMigration()
+              .fallbackToDestructiveMigration(dropAllTables = true)
               .build()
               .also { INSTANCE = it }
         }

@@ -12,7 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.Launch
+import androidx.compose.material.icons.automirrored.filled.Launch
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -137,7 +137,7 @@ fun FourBridgeControlCard(modifier: Modifier = Modifier) {
   val icons: Map<AppControlBridge, ImageVector> =
     mapOf(
       AppControlBridge.ACCESSIBILITY_SERVICE to Icons.Filled.AccessibilityNew,
-      AppControlBridge.APP_INTENT_DEEP_LINK to Icons.Filled.Launch,
+      AppControlBridge.APP_INTENT_DEEP_LINK to Icons.AutoMirrored.Filled.Launch,
       AppControlBridge.THIRD_PARTY_API to Icons.Filled.CloudQueue,
       AppControlBridge.OS_AUTOMATION_BRIDGE to Icons.Filled.DesktopWindows,
     )
@@ -172,7 +172,7 @@ fun FourBridgeControlCard(modifier: Modifier = Modifier) {
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
-                imageVector = icons[bridge] ?: Icons.Filled.Launch,
+                imageVector = icons[bridge] ?: Icons.AutoMirrored.Filled.Launch,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
               )
