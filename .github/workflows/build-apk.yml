@@ -5,11 +5,16 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
@@ -19,7 +24,7 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Configure Android SDK 36
+      - name: Set up Android SDK 36.1
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -30,23 +35,44 @@ jobs:
           SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMANAGER" ]; then
             (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+              "platform-tools" \
+              "platforms;android-36.1" \
+              "platforms;android-36" \
+              "build-tools;36.0.0"
           else
             echo "sdkmanager not found under $SDK_ROOT; relying on Gradle SDK auto-download"
           fi
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Verify Gradle & Environment
+        run: |
+          test -f ./gradlew
+          test -f ./gradle/wrapper/gradle-wrapper.jar
+          chmod +x ./gradlew
+          java -version
+          ./gradlew --version
+          ls -la "${ANDROID_SDK_ROOT}/platforms" 2>/dev/null || true
 
       - name: Build Debug APK
         run: |
-          ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace \
+          ./gradlew assembleDebug --stacktrace --no-daemon --no-configuration-cache \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Upload Debug APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: elena-ethan-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Upload Gradle Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-failure-logs
+          path: |
+            app/build/reports/**
+            ~/.gradle/daemon/**/*.log
+          if-no-files-found: ignore
