@@ -12,7 +12,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,40 +25,22 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Set up Android SDK 36.1
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          if [ -d "$SDK_ROOT" ] && [ ! -w "$SDK_ROOT" ]; then
-            sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT" || true
-          fi
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDKMANAGER" ]; then
-            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-              "platform-tools" \
-              "platforms;android-36.1" \
-              "platforms;android-36" \
-              "build-tools;36.0.0"
-          else
-            echo "sdkmanager not found under $SDK_ROOT; relying on Gradle SDK auto-download"
-          fi
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 36
+          build-tools: "36.0.0"
 
-      - name: Verify Gradle & Environment
+      - name: Verify Gradle Wrapper
         run: |
           test -f ./gradlew
-          test -f ./gradle/wrapper/gradle-wrapper.jar
           chmod +x ./gradlew
-          java -version
           ./gradlew --version
-          ls -la "${ANDROID_SDK_ROOT}/platforms" 2>/dev/null || true
 
       - name: Build Debug APK
-        run: |
-          ./gradlew assembleDebug --stacktrace --no-daemon --no-configuration-cache \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+        run: ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Debug APK
         if: success()
@@ -67,12 +50,10 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Upload Gradle Logs on Failure
+      - name: Upload Gradle Reports on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: gradle-failure-logs
-          path: |
-            app/build/reports/**
-            ~/.gradle/daemon/**/*.log
+          name: gradle-failure-reports
+          path: app/build/reports/
           if-no-files-found: ignore
