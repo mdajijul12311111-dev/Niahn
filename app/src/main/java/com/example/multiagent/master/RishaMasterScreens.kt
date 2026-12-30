@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Hearing
@@ -231,6 +232,7 @@ import com.example.multiagent.voice.VoiceAmbiencePlayer
 import com.example.multiagent.voice.VoiceCustomizationControls
 import com.example.multiagent.voice.VoiceEnrollmentStore
 import com.example.multiagent.voice.VoicePersona
+import com.example.multiagent.studio.AiStudioTabContent
 import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -239,6 +241,7 @@ import kotlinx.coroutines.launch
 enum class AppTab(val title: String, val icon: ImageVector, val testTag: String) {
   HANDS_FREE("Hands-Free", Icons.Filled.Hearing, "nav_tab_hands_free"),
   LIVE("Live", Icons.Filled.RecordVoiceOver, "nav_tab_live"),
+  STUDIO("Studio", Icons.Filled.AutoAwesome, "nav_tab_studio"),
   CHAT("Chat", Icons.Filled.ChatBubbleOutline, "nav_tab_chat"),
   DASHBOARD("Dashboard", Icons.Filled.Dashboard, "nav_tab_dashboard"),
   SETTINGS("Settings", Icons.Filled.Settings, "nav_tab_settings"),
@@ -3116,6 +3119,9 @@ fun ElenaMasterApp(
                 )
               },
             )
+
+          AppTab.STUDIO ->
+            AiStudioTabContent(savedNotes = savedNotes)
 
           AppTab.SETTINGS ->
             if (showPersonaSecuritySettings) {

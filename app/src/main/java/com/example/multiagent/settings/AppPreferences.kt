@@ -155,6 +155,16 @@ class AppPreferences(context: Context) {
     prefs?.edit()?.putInt(KEY_VOICE_LOCK_TTL_MIN, safe)?.apply()
   }
 
+  fun getOrbitGameHighScore(): Int =
+    (prefs?.getInt(KEY_ORBIT_GAME_HIGH_SCORE, 0) ?: 0).coerceAtLeast(0)
+
+  fun setOrbitGameHighScore(score: Int) {
+    val current = getOrbitGameHighScore()
+    if (score > current) {
+      prefs?.edit()?.putInt(KEY_ORBIT_GAME_HIGH_SCORE, score)?.apply()
+    }
+  }
+
   companion object {
     private const val PREFS_NAME = "elena_ui_preferences"
     private const val KEY_DARK_THEME = "dark_theme"
@@ -175,6 +185,7 @@ class AppPreferences(context: Context) {
     private const val KEY_HIGH_TRUST_THRESHOLD = "high_trust_threshold"
     private const val KEY_MEDIUM_TRUST_THRESHOLD = "medium_trust_threshold"
     private const val KEY_VOICE_LOCK_TTL_MIN = "voice_lock_ttl_min"
+    private const val KEY_ORBIT_GAME_HIGH_SCORE = "orbit_game_high_score"
     const val DEFAULT_COMMAND_TIMEOUT_SEC = 6
     const val DEFAULT_HANGOUT_TIMEOUT_SEC = 180
     const val DEFAULT_LIVE_TIMEOUT_SEC = 600
