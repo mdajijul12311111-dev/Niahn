@@ -25,6 +25,9 @@ class AiStudioViewModel(
   private val _searchState = MutableStateFlow<StudioResultState<GroundedResult>>(StudioResultState.Idle)
   val searchState: StateFlow<StudioResultState<GroundedResult>> = _searchState.asStateFlow()
 
+  private val _researchState = MutableStateFlow<StudioResultState<ResearchReport>>(StudioResultState.Idle)
+  val researchState: StateFlow<StudioResultState<ResearchReport>> = _researchState.asStateFlow()
+
   private val _mapsState = MutableStateFlow<StudioResultState<GroundedResult>>(StudioResultState.Idle)
   val mapsState: StateFlow<StudioResultState<GroundedResult>> = _mapsState.asStateFlow()
 
@@ -92,6 +95,31 @@ class AiStudioViewModel(
       } catch (e: Exception) {
         Log.e(TAG, "Search failed", e)
         _searchState.value = StudioResultState.Error(e.localizedMessage ?: "Search failed.")
+      }
+    }
+  }
+
+  fun runResearch(topic: String) {
+    if (topic.isBlank()) {
+      _researchState.value = StudioResultState.Error("Please enter a research topic.")
+      return
+    }
+    viewModelScope.launch {
+      _researchState.value = StudioResultState.Loading("Starting multi-step web research…")
+      try {
+        val report =
+          repository.runDeepResearch(topic) { status ->
+            _researchState.value = StudioResultState.Loading(status)
+          }
+        _researchState.value = StudioResultState.Success(report)
+      } catch (e: TimeoutCancellationException) {
+        Log.e(TAG, "Research timed out", e)
+        _researchState.value = StudioResultState.Error("Research timed out. Please try a narrower topic.")
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e(TAG, "Research failed", e)
+        _researchState.value = StudioResultState.Error(e.localizedMessage ?: "Research failed.")
       }
     }
   }

@@ -192,6 +192,118 @@ internal fun GroundedToolCard(
 }
 
 @Composable
+internal fun ResearchReportCard(
+  state: StudioResultState<ResearchReport>,
+  onRunResearch: (String) -> Unit,
+) {
+  var topic by remember { mutableStateOf("") }
+  val uriHandler = LocalUriHandler.current
+  val colorScheme = MaterialTheme.colorScheme
+
+  Card(
+    modifier = Modifier.fillMaxWidth(),
+    colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+    shape = RoundedCornerShape(20.dp),
+  ) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Text(
+        text = "Multi-Step Web Research",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+      )
+      Text(
+        text = "Plans 3 targeted sub-queries, executes Google Search grounding on each, and synthesizes a cited brief.",
+        style = MaterialTheme.typography.bodySmall,
+        color = colorScheme.onSurfaceVariant,
+      )
+      OutlinedTextField(
+        value = topic,
+        onValueChange = { topic = it },
+        label = { Text("Research topic or deep question") },
+        modifier = Modifier.fillMaxWidth().testTag("studio_research_input"),
+        maxLines = 3,
+      )
+      Button(
+        onClick = { onRunResearch(topic) },
+        enabled = state !is StudioResultState.Loading,
+        modifier = Modifier.fillMaxWidth().testTag("studio_research_submit_button"),
+      ) {
+        Icon(Icons.Filled.Search, contentDescription = "Start research")
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("Run Research Report")
+      }
+      StudioStatusBlock(state = state, idleText = "Your step-by-step cited brief will appear here.")
+      if (state is StudioResultState.Success) {
+        val report = state.data
+        if (report.subQueries.isNotEmpty()) {
+          Text(
+            text = "Planned angles: ${report.subQueries.joinToString(" • ")}",
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.primary,
+          )
+        }
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = colorScheme.surface,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(
+            text = report.summaryMarkdown,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colorScheme.onSurface,
+            modifier = Modifier.padding(12.dp),
+          )
+        }
+        if (report.sources.isNotEmpty()) {
+          HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.35f))
+          Text(
+            text = "Cited Sources (${report.sources.size})",
+            style = MaterialTheme.typography.labelLarge,
+            color = colorScheme.primary,
+          )
+          report.sources.forEachIndexed { idx, source ->
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color = colorScheme.surface,
+              modifier =
+                Modifier.fillMaxWidth()
+                  .clickable { runCatching { uriHandler.openUri(source.uri) } }
+                  .testTag("studio_research_source_$idx"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = source.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                  )
+                  Text(
+                    text = source.uri,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                  )
+                }
+                Icon(
+                  imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                  contentDescription = "Open source",
+                  tint = colorScheme.primary,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
 internal fun StudioChatCard(
   chatMode: StudioChatMode,
   messages: List<StudioChatMessage>,

@@ -96,6 +96,7 @@ fun AiStudioTabContent(
 
   val selectedTool by viewModel.selectedTool.collectAsStateWithLifecycle()
   val searchState by viewModel.searchState.collectAsStateWithLifecycle()
+  val researchState by viewModel.researchState.collectAsStateWithLifecycle()
   val mapsState by viewModel.mapsState.collectAsStateWithLifecycle()
   val chatMode by viewModel.chatMode.collectAsStateWithLifecycle()
   val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
@@ -310,6 +311,11 @@ fun AiStudioTabContent(
           state = searchState,
           onSubmit = viewModel::runSearch,
         )
+      StudioTool.RESEARCH ->
+        ResearchReportCard(
+          state = researchState,
+          onRunResearch = viewModel::runResearch,
+        )
       StudioTool.MAPS ->
         GroundedToolCard(
           title = "Google Maps Grounding",
@@ -414,8 +420,9 @@ fun AiStudioTabContent(
       Text(
         text =
           "Powered natively by Firebase AI Logic, Firestore, local Room SQLite, Android Speech & TTS. " +
-            "Web-only APIs (Cloud SQL PostgreSQL, Lyria music, Veo/Omni video, Genie 4, Deep Research agent, Three.js) " +
-            "are not exposed in this Android SDK.",
+            "Includes multi-step Search-grounded Research and native 3D Neural Core. " +
+            "Web-only APIs (Cloud SQL PostgreSQL, Lyria music, Veo/Omni video, Genie 4, server-only Interactions Deep Research, Three.js) " +
+            "are not exposed in Firebase AI Logic for Android.",
         style = MaterialTheme.typography.labelSmall,
         color = colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(12.dp),

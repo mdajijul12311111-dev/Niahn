@@ -45,6 +45,12 @@ jobs:
             fi
           fi
 
+      - name: Validate google-services.json
+        shell: bash
+        run: |
+          test -s app/google-services.json
+          python3 -c 'import json; d=json.load(open("app/google-services.json")); assert "project_info" in d and "client" in d; clients=d["client"]; pkgs=[c.get("client_info",{}).get("android_client_info",{}).get("package_name") for c in clients]; assert "com.aistudio.multiagent.kqvxzm" in pkgs, f"Missing package com.aistudio.multiagent.kqvxzm in {pkgs}"; assert any(o.get("client_type")==3 for c in clients for o in c.get("oauth_client",[])), "Missing Web OAuth client (client_type 3) required for default_web_client_id"'
+
       - name: Verify Gradle & Environment
         shell: bash
         run: |

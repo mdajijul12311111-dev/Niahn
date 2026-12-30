@@ -8,6 +8,7 @@ enum class StudioTool(
   val testTag: String,
 ) {
   SEARCH("Search", "Google Search grounded answers & sources", "studio_tool_search"),
+  RESEARCH("Research", "Multi-step Search-grounded cited report", "studio_tool_research"),
   MAPS("Maps", "Google Maps places & location insights", "studio_tool_maps"),
   CHAT("AI Chat", "Multi-turn Gemini chat with mode switcher", "studio_tool_chat"),
   DOCS("Docs", "Analyze PDF, TXT, DOCX, CSV or XLSX files", "studio_tool_docs"),
@@ -50,6 +51,13 @@ data class GroundedResult(
   val text: String,
   val sources: List<GroundingSource>,
   val queries: List<String>,
+)
+
+data class ResearchReport(
+  val topic: String,
+  val subQueries: List<String>,
+  val summaryMarkdown: String,
+  val sources: List<GroundingSource>,
 )
 
 data class DecisionResult(

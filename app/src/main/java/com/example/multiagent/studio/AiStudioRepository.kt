@@ -230,6 +230,38 @@ class AiStudioRepository {
     )
   }
 
+  private val researchPlanSchema =
+    Schema.obj(
+      properties =
+        mapOf(
+          "queries" to
+            Schema.array(
+              items = Schema.string(),
+              description = "2 to 3 focused web search queries covering distinct angles of the research topic",
+            )
+        )
+    )
+
+  private val researchPlanPrimary by lazy {
+    baseModel(
+      modelName = PRIMARY_MODEL,
+      level = ThinkingLevel.LOW,
+      schema = researchPlanSchema,
+      maxTokens = 2048,
+      systemInstructionText = "Break a research topic into 3 sharp, non-overlapping Google Search queries.",
+    )
+  }
+
+  private val researchPlanFallback by lazy {
+    baseModel(
+      modelName = FALLBACK_MODEL,
+      level = ThinkingLevel.MINIMAL,
+      schema = researchPlanSchema,
+      maxTokens = 2048,
+      systemInstructionText = "Break a research topic into 3 sharp, non-overlapping Google Search queries.",
+    )
+  }
+
   private val imageModel by lazy {
     Firebase.ai.generativeModel(
       modelName = IMAGE_MODEL,
@@ -338,6 +370,70 @@ class AiStudioRepository {
         queries = metadata?.retrievalQueries.orEmpty(),
       )
     }
+
+  suspend fun runDeepResearch(
+    topic: String,
+    onProgress: (String) -> Unit,
+  ): ResearchReport {
+    val cleanTopic = topic.trim()
+    onProgress("Step 1/3: Planning focused research angles…")
+    val planJson =
+      runWithFallback(researchPlanPrimary, researchPlanFallback) { model ->
+        val buffer = StringBuilder()
+        model.generateContentStream("Research topic: $cleanTopic").collect { chunk ->
+          buffer.append(chunk.text.orEmpty())
+        }
+        buffer.toString()
+      }
+    val subQueries =
+      runCatching {
+        val arr = JSONObject(planJson).optJSONArray("queries")
+        buildList {
+          if (arr != null) {
+            for (i in 0 until arr.length().coerceAtMost(3)) {
+              val q = arr.optString(i).trim()
+              if (q.isNotEmpty()) add(q)
+            }
+          }
+        }
+      }.getOrDefault(emptyList()).ifEmpty { listOf(cleanTopic) }
+
+    val findings = mutableListOf<String>()
+    val allSources = mutableListOf<GroundingSource>()
+    subQueries.forEachIndexed { idx, q ->
+      onProgress("Step 2/3: Researching (${idx + 1}/${subQueries.size}): $q")
+      val res = searchGrounded(q)
+      findings.add("### Angle ${idx + 1}: $q\n${res.text}")
+      allSources.addAll(res.sources)
+    }
+
+    onProgress("Step 3/3: Synthesizing cited research report…")
+    val synthesisPrompt = buildString {
+      appendLine("Topic: $cleanTopic")
+      appendLine()
+      appendLine("Grounded findings from multiple Google Search queries:")
+      findings.forEach {
+        appendLine(it)
+        appendLine()
+      }
+      appendLine("Write a concise, well-structured research brief with clear headings, key takeaways, and verified facts only.")
+    }
+    val reportText =
+      runWithFallback(deepReasoningPrimary, generalFallback) { model ->
+        val buffer = StringBuilder()
+        model.generateContentStream(synthesisPrompt).collect { chunk ->
+          buffer.append(chunk.text.orEmpty())
+        }
+        buffer.toString().trim()
+      }
+
+    return ResearchReport(
+      topic = cleanTopic,
+      subQueries = subQueries,
+      summaryMarkdown = reportText.ifBlank { findings.joinToString("\n\n") },
+      sources = allSources.distinctBy { it.uri },
+    )
+  }
 
   suspend fun streamChatTurn(
     mode: StudioChatMode,
