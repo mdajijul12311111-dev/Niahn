@@ -17,9 +17,9 @@ class SelfPatchPlannerTest {
     assertTrue(elenaPatch.payload.contains("\"ELENA\""))
     assertTrue(elenaPatch.payload.contains("\"VIOLET_GOLD\""))
 
-    val legacyElenaPatch = planner.planFromCommand("রিসা চালু করো", "p2")
-    assertEquals(PatchTarget.RUNTIME_CONFIG, legacyElenaPatch.target)
-    assertTrue(legacyElenaPatch.payload.contains("\"ELENA\""))
+    val banglaElenaPatch = planner.planFromCommand("এলেনা চালু করো", "p2")
+    assertEquals(PatchTarget.RUNTIME_CONFIG, banglaElenaPatch.target)
+    assertTrue(banglaElenaPatch.payload.contains("\"ELENA\""))
 
     val ethanPatch = planner.planFromCommand("Switch to Ethan", "p3")
     assertEquals(PatchTarget.RUNTIME_CONFIG, ethanPatch.target)

@@ -52,7 +52,7 @@ class OutsideSignalBusTest {
         micCurrentState = "Listening",
         outsideServiceRunning = true,
         outsideTriggersReady = true,
-        recentSummary = listOf("রিশা: ইউটিউব খুলে দিয়েছি"),
+        recentSummary = listOf("এলেনা: ইউটিউব খুলে দিয়েছি"),
       )
     assertEquals("Listening", state.micCurrentState)
     assertTrue(state.outsideServiceRunning)

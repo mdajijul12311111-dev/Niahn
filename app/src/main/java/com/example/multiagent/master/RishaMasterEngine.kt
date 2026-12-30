@@ -101,7 +101,7 @@ object MasterAdultContentGuard {
 
 class OwnerVoiceGuard(context: Context, private val threshold: Float = 0.80f) {
   private val prefs =
-    context.applicationContext.getSharedPreferences("risha_voice_lock", Context.MODE_PRIVATE)
+    context.applicationContext.getSharedPreferences("elena_voice_lock", Context.MODE_PRIVATE)
 
   var enrolledPhrase: String
     get() = prefs.getString("owner_phrase", "Elena আমি মালিক").orEmpty()
@@ -222,14 +222,6 @@ class HandsFreeWakeListener(
       "ethan",
       "হেই ইথান",
       "ইথান",
-      "হেই রিশা",
-      "hey risha",
-      "রিশা",
-      "risha",
-      "হেই রিহাদ",
-      "hey rihad",
-      "রিহাদ",
-      "rihad",
     )
 
   fun setEnabled(active: Boolean) {
@@ -297,9 +289,7 @@ class HandsFreeWakeListener(
                   lastWokenRoleName =
                     if (
                       matched.contains("ethan") ||
-                        matched.contains("ইথান") ||
-                        matched.contains("রিহাদ") ||
-                        matched.contains("rihad")
+                        matched.contains("ইথান")
                     ) {
                       "Ethan"
                     } else {
@@ -356,28 +346,24 @@ enum class CharacterRole(
   val isFemale: Boolean,
   val voiceGender: CharacterVoiceGender,
 ) {
-  RISHA("Elena", true, CharacterVoiceGender.FEMALE),
-  RIHAD("Ethan", false, CharacterVoiceGender.MALE);
+  ELENA("Elena", true, CharacterVoiceGender.FEMALE),
+  ETHAN("Ethan", false, CharacterVoiceGender.MALE);
 
   companion object {
     fun detectFromText(rawText: String, fallback: CharacterRole): CharacterRole {
       val lower = rawText.lowercase(Locale.ROOT)
       return when {
         lower.contains("ethan") ||
-          lower.contains("ইথান") ||
-          lower.contains("রিহাদ") ||
-          lower.contains("rihad") -> RIHAD
+          lower.contains("ইথান") -> ETHAN
         lower.contains("elena") ||
-          lower.contains("এলেনা") ||
-          lower.contains("রিশা") ||
-          lower.contains("risha") -> RISHA
+          lower.contains("এলেনা") -> ELENA
         else -> fallback
       }
     }
 
     fun hasWakeName(rawText: String): Boolean {
       val lower = rawText.lowercase(Locale.ROOT)
-      return listOf("elena", "এলেনা", "ethan", "ইথান", "রিশা", "risha", "রিহাদ", "rihad")
+      return listOf("elena", "এলেনা", "ethan", "ইথান")
         .any { lower.contains(it) }
     }
   }

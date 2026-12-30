@@ -32,7 +32,7 @@ data class TodayFeatureSpec(
   val noteBn: String,
 )
 
-object TodayRishaSpec {
+object TodayElenaSpec {
   val features =
     listOf(
       TodayFeatureSpec(
@@ -69,15 +69,15 @@ object TodayRishaSpec {
 }
 
 @Composable
-fun TodayRishaSpecCard(
+fun TodayElenaSpecCard(
   modifier: Modifier = Modifier,
-  features: List<TodayFeatureSpec> = TodayRishaSpec.features,
+  features: List<TodayFeatureSpec> = TodayElenaSpec.features,
 ) {
   Card(
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     shape = MaterialTheme.shapes.medium,
-    modifier = modifier.fillMaxWidth().testTag("today_risha_spec_card"),
+    modifier = modifier.fillMaxWidth().testTag("today_elena_spec_card"),
   ) {
     Column(
       modifier = Modifier.padding(14.dp),

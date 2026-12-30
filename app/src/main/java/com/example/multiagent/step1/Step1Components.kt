@@ -12,7 +12,7 @@ import com.example.multiagent.guard.CommandSafetyVerdict
 import com.example.multiagent.guard.NoiseAndTargetGuard
 import java.util.Locale
 
-class RishaAccessibilityService : AccessibilityService() {
+class ElenaAccessibilityService : AccessibilityService() {
 
   override fun onServiceConnected() {
     super.onServiceConnected()
@@ -78,7 +78,7 @@ class RishaAccessibilityService : AccessibilityService() {
 
   companion object {
     @Volatile
-    var instance: RishaAccessibilityService? = null
+    var instance: ElenaAccessibilityService? = null
       private set
 
     fun isEnabled(context: Context): Boolean {
@@ -89,10 +89,10 @@ class RishaAccessibilityService : AccessibilityService() {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
           )
           .orEmpty()
-      val rishaExpected = "${context.packageName}/${RishaAccessibilityService::class.java.name}"
+      val elenaExpected = "${context.packageName}/${ElenaAccessibilityService::class.java.name}"
       val agentExpected = "${context.packageName}/${AgentAccessibilityService::class.java.name}"
       return enabledServices.split(':').any {
-        it.equals(rishaExpected, ignoreCase = true) ||
+        it.equals(elenaExpected, ignoreCase = true) ||
           it.equals(agentExpected, ignoreCase = true)
       }
     }
@@ -287,19 +287,19 @@ class Step1Controller(
       }
       Step1Intent.CLICK_TARGET -> {
         val clicked =
-          RishaAccessibilityService.instance?.clickByTextOrDesc(cmd.target) == true ||
+          ElenaAccessibilityService.instance?.clickByTextOrDesc(cmd.target) == true ||
             AgentAccessibilityService.getInstance()?.clickNodeByText(cmd.target) == true
         if (clicked) "\"${cmd.target}\" ক্লিক করা হয়েছে।"
         else "\"${cmd.target}\" খুঁজে পাওয়া যায়নি।"
       }
       Step1Intent.TYPE_TEXT -> {
         val typed =
-          RishaAccessibilityService.instance?.setTextInFocusedField(cmd.value) == true ||
+          ElenaAccessibilityService.instance?.setTextInFocusedField(cmd.value) == true ||
             AgentAccessibilityService.getInstance()?.typeIntoFocusedInput(cmd.value) == true
         if (typed) "টেক্সট লেখা হয়েছে।" else "সক্রিয় টেক্সট বক্স পাওয়া যায়নি।"
       }
       Step1Intent.BACK -> {
-        val svc = RishaAccessibilityService.instance ?: AgentAccessibilityService.getInstance()
+        val svc = ElenaAccessibilityService.instance ?: AgentAccessibilityService.getInstance()
         if (svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) == true) {
           "পেছনে যাওয়া হয়েছে।"
         } else {
@@ -307,7 +307,7 @@ class Step1Controller(
         }
       }
       Step1Intent.HOME -> {
-        val svc = RishaAccessibilityService.instance ?: AgentAccessibilityService.getInstance()
+        val svc = ElenaAccessibilityService.instance ?: AgentAccessibilityService.getInstance()
         if (svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) == true) {
           "হোমে যাওয়া হয়েছে।"
         } else {
@@ -320,7 +320,7 @@ class Step1Controller(
   }
 
   private fun performActiveScroll(forward: Boolean): Boolean {
-    RishaAccessibilityService.instance?.let { return it.scrollActiveScreen(forward) }
+    ElenaAccessibilityService.instance?.let { return it.scrollActiveScreen(forward) }
     val root = AgentAccessibilityService.getInstance()?.rootInActiveWindow ?: return false
     val action =
       if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD

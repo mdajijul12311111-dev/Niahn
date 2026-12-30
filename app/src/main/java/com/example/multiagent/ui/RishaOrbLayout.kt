@@ -89,7 +89,7 @@ import com.example.multiagent.step2.AvatarState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RishaOrbLayout(
+fun ElenaOrbLayout(
   avatarState: AvatarState,
   standbyBadge: String,
   feedItems: List<Pair<String, String>>,

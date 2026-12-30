@@ -151,7 +151,7 @@ object SystemUtilityActions {
           lower.contains("ঘণ্টা") || lower.contains("ঘন্টা") || lower.contains("hour") -> num * 3600
           else -> num * 60
         }.coerceAtLeast(1)
-      return SystemUtilityRequest.SetTimer(seconds = seconds, label = "Risha Timer")
+      return SystemUtilityRequest.SetTimer(seconds = seconds, label = "Elena Timer")
     }
 
     if (lower.contains("অ্যালার্ম") || lower.contains("alarm")) {
@@ -167,7 +167,7 @@ object SystemUtilityActions {
         if (isPm && rawHour in 1..11) rawHour + 12
         else rawHour.coerceIn(0, 23)
       val minute = rawMinute.coerceIn(0, 59)
-      return SystemUtilityRequest.SetAlarm(hour = hour, minute = minute, label = "Risha Alarm")
+      return SystemUtilityRequest.SetAlarm(hour = hour, minute = minute, label = "Elena Alarm")
     }
 
     if (
@@ -284,7 +284,7 @@ object SystemUtilityActions {
       Intent(AlarmClock.ACTION_SET_ALARM).apply {
         putExtra(AlarmClock.EXTRA_HOUR, safeHour)
         putExtra(AlarmClock.EXTRA_MINUTES, safeMinute)
-        putExtra(AlarmClock.EXTRA_MESSAGE, label.ifBlank { "Risha Alarm" })
+        putExtra(AlarmClock.EXTRA_MESSAGE, label.ifBlank { "Elena Alarm" })
         putExtra(AlarmClock.EXTRA_SKIP_UI, false) // ইউজার যেন স্ক্রিনে দেখে নিশ্চিত করতে পারেন
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }

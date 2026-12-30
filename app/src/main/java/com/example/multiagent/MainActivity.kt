@@ -16,7 +16,7 @@ import com.example.R
 import com.example.multiagent.firebase.CloudSyncViewModel
 import com.example.multiagent.firebase.FirebaseAuthGate
 import com.example.multiagent.firebase.UserCloudRepository
-import com.example.multiagent.master.RishaMasterApp
+import com.example.multiagent.master.ElenaMasterApp
 import com.example.multiagent.settings.AppPreferences
 import com.example.ui.theme.MultiAgentTheme
 import com.google.firebase.firestore.FirebaseFirestore
@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                   }
                 },
             )
-          RishaMasterApp(
+          ElenaMasterApp(
             isDarkTheme = isDarkTheme,
             onToggleDarkTheme = { dark ->
               isDarkTheme = dark

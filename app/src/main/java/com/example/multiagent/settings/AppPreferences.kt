@@ -156,7 +156,7 @@ class AppPreferences(context: Context) {
   }
 
   companion object {
-    private const val PREFS_NAME = "risha_ui_preferences"
+    private const val PREFS_NAME = "elena_ui_preferences"
     private const val KEY_DARK_THEME = "dark_theme"
     private const val KEY_LANGUAGE_TAG = "language_tag"
     private const val KEY_SAVED_NOTES = "saved_notes"

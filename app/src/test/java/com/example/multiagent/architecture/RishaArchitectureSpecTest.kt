@@ -4,11 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RishaArchitectureSpecTest {
+class ElenaArchitectureSpecTest {
 
   @Test
   fun architectureSpec_containsAllFiveLayersWithValidStatuses() {
-    val layers = RishaArchitectureSpec.layers
+    val layers = ElenaArchitectureSpec.layers
     assertEquals(5, layers.size)
     assertTrue(layers.all { it.layerName.isNotBlank() && it.notesBn.isNotBlank() })
     assertEquals(3, layers.count { it.status == LayerStatus.IMPLEMENTED_ON_ANDROID })

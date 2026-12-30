@@ -16,11 +16,10 @@ class OptionConsolidatorTest {
     assertEquals(CanonicalOption.SCAN_DEVICE, OptionConsolidator.resolve("স্ক্যান"))
 
     assertEquals(CanonicalOption.PERSONA_ELENA, OptionConsolidator.resolve("Elena"))
-    assertEquals(CanonicalOption.PERSONA_ELENA, OptionConsolidator.resolve("এলেনা"))
-    assertEquals(CanonicalOption.PERSONA_ELENA, OptionConsolidator.resolve("risha"))
+    assertEquals(CanonicalOption.PERSONA_ELENA, OptionConsolidator.resolve("elena"))
     assertEquals(CanonicalOption.PERSONA_ETHAN, OptionConsolidator.resolve("ETHAN"))
     assertEquals(CanonicalOption.PERSONA_ETHAN, OptionConsolidator.resolve("ইথান"))
-    assertEquals(CanonicalOption.PERSONA_ETHAN, OptionConsolidator.resolve("রিহাদ"))
+    assertEquals(CanonicalOption.PERSONA_ETHAN, OptionConsolidator.resolve("ethan"))
 
     assertNull(OptionConsolidator.resolve("unknown_option"))
   }

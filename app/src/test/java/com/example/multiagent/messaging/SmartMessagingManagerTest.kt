@@ -12,7 +12,7 @@ class SmartMessagingManagerTest {
   fun parseBanglaWhatsAppMessageCommand() {
     val req =
       SmartMessagingManager.parseMessageCommand(
-        "Risa, রহিমকে হোয়াটসঅ্যাপে মেসেজ পাঠাও যে আমি ১০ মিনিটের মধ্যে আসছি"
+        "Elena, রহিমকে হোয়াটসঅ্যাপে মেসেজ পাঠাও যে আমি ১০ মিনিটের মধ্যে আসছি"
       )
     assertNotNull(req)
     assertEquals(MessagePlatform.WHATSAPP, req?.platform)
@@ -24,7 +24,7 @@ class SmartMessagingManagerTest {
   fun parseEnglishWhatsAppMessageCommand() {
     val req =
       SmartMessagingManager.parseMessageCommand(
-        "Rishad, send WhatsApp message to Rahim saying I am coming in 10 minutes"
+        "Ethan, send WhatsApp message to Rahim saying I am coming in 10 minutes"
       )
     assertNotNull(req)
     assertEquals(MessagePlatform.WHATSAPP, req?.platform)

@@ -34,7 +34,7 @@ class SystemUtilityActionsTest {
 
     val alarm = SystemUtilityActions.parseRequest("রাত ৮:৩০ অ্যালার্ম দাও")
     assertEquals(
-      SystemUtilityRequest.SetAlarm(hour = 20, minute = 30, label = "Risha Alarm"),
+      SystemUtilityRequest.SetAlarm(hour = 20, minute = 30, label = "Elena Alarm"),
       alarm,
     )
 
@@ -43,11 +43,11 @@ class SystemUtilityActionsTest {
       SystemUtilityActions.parseRequest("ব্লুটুথ সেটিংস খোলো"),
     )
     assertEquals(
-      SystemUtilityRequest.SetTimer(seconds = 600, label = "Risha Timer"),
+      SystemUtilityRequest.SetTimer(seconds = 600, label = "Elena Timer"),
       SystemUtilityActions.parseRequest("১০ মিনিটের টাইমার দাও"),
     )
     assertEquals(
-      SystemUtilityRequest.SetTimer(seconds = 45, label = "Risha Timer"),
+      SystemUtilityRequest.SetTimer(seconds = 45, label = "Elena Timer"),
       SystemUtilityActions.parseRequest("45 sec timer"),
     )
     assertEquals(

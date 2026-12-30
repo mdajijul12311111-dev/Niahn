@@ -260,7 +260,7 @@ class OutsideControlForegroundService : Service() {
       )
 
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("Risha & Rihad Outside Control")
+      .setContentTitle("Elena & Ethan Outside Control")
       .setContentText(contentText)
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentIntent(openAppIntent)

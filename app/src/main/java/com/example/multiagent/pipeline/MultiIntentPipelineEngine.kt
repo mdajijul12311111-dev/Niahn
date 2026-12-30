@@ -20,8 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.multiagent.call.CallCommandRequest
 import com.example.multiagent.call.VoiceCallControlManager
-import com.example.multiagent.emotion.RisaEmotion
-import com.example.multiagent.emotion.RisaEmotionEngine
+import com.example.multiagent.emotion.ElenaEmotion
+import com.example.multiagent.emotion.ElenaEmotionEngine
 import com.example.multiagent.messaging.MessageCommandRequest
 import com.example.multiagent.messaging.SmartMessagingManager
 import com.example.multiagent.step1.SystemUtilityActions
@@ -46,7 +46,7 @@ data class PipelineTraceStep(
 )
 
 data class MultiIntentActionPlan(
-  val emotion: RisaEmotion,
+  val emotion: ElenaEmotion,
   val utilityRequests: List<SystemUtilityRequest>,
   val messageRequest: MessageCommandRequest?,
   val callRequest: CallCommandRequest?,
@@ -102,7 +102,7 @@ object MultiIntentPipelineEngine {
     repeatedQuestion: Boolean = false,
   ): MultiIntentActionPlan {
     val startNs = System.nanoTime()
-    val emotion = RisaEmotionEngine.detectEmotion(context, rawText, repeatedQuestion)
+    val emotion = ElenaEmotionEngine.detectEmotion(context, rawText, repeatedQuestion)
     val clauses = splitCompoundClauses(rawText)
 
     val utilities = mutableListOf<SystemUtilityRequest>()
@@ -246,7 +246,7 @@ object MultiIntentPipelineEngine {
   }
 
   private fun buildEmpatheticReply(
-    emotion: RisaEmotion,
+    emotion: ElenaEmotion,
     utilities: List<SystemUtilityRequest>,
     messageReq: MessageCommandRequest?,
     callReq: CallCommandRequest?,
@@ -264,23 +264,23 @@ object MultiIntentPipelineEngine {
 
     val summary = parts.joinToString(" এবং ")
     return when (emotion) {
-      RisaEmotion.EMPATHY ->
+      ElenaEmotion.EMPATHY ->
         if (summary.isNotBlank()) {
           "মন খারাপ করবেন না, আমি $summary। চাইলে আমার সাথে মন খুলে কথা বলতে পারেন।"
         } else {
           "মন খারাপ করবেন না, আমি আপনার পাশে আছি। চাইলে একটু কথা বলতে পারেন।"
         }
-      RisaEmotion.CAUTION ->
+      ElenaEmotion.CAUTION ->
         if (summary.isNotBlank()) "সতর্কতার সাথে বলছি—আমি $summary। আগে স্ক্রিনে দেখে নিশ্চিত করুন।"
         else "সতর্ক থাকুন; ঝুঁকিপূর্ণ কমান্ড বা সংযোগ সমস্যায় আগে যাচাই করা জরুরি।"
-      RisaEmotion.ENTHUSIASM ->
+      ElenaEmotion.ENTHUSIASM ->
         if (summary.isNotBlank()) "দারুণ! আমি $summary!" else "অসাধারণ খবর! অভিনন্দন!"
-      RisaEmotion.PROFESSIONAL ->
+      ElenaEmotion.PROFESSIONAL ->
         if (summary.isNotBlank()) "সম্পন্ন হয়েছে: $summary।" else "প্রস্তুত আছি, নির্দেশ দিন।"
-      RisaEmotion.WIT ->
+      ElenaEmotion.WIT ->
         if (summary.isNotBlank()) "হালকা মুডে বলছি—আমি $summary। একটু বিশ্রামও নিন!"
         else "আমি তৈরি—একটু হাসুন, তারপর পরের কাজটি করা যাক!"
-      RisaEmotion.INFINITE_PATIENCE ->
+      ElenaEmotion.INFINITE_PATIENCE ->
         if (summary.isNotBlank()) "জি, আমি $summary।" else "আমি শান্তভাবে শুনছি, বলুন কীভাবে সাহায্য করব।"
     }
   }

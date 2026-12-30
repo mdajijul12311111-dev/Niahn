@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import java.util.Locale
 
-enum class RisaEmotion(
+enum class ElenaEmotion(
   val labelBn: String,
   val summaryBn: String,
   val pitchHint: Float,
@@ -76,13 +76,13 @@ enum class RisaEmotion(
   ),
 }
 
-object RisaEmotionEngine {
+object ElenaEmotionEngine {
 
   fun detectEmotion(
     context: Context?,
     rawText: String,
     repeatedQuestion: Boolean = false,
-  ): RisaEmotion {
+  ): ElenaEmotion {
     val batteryPct = context?.let { readBatteryPercent(it) } ?: -1
     val isOffline = context?.let { isNetworkOffline(it) } ?: false
     val hourOfDay = runCatching { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }.getOrDefault(12)
@@ -101,7 +101,7 @@ object RisaEmotionEngine {
     batteryPercent: Int = -1,
     isOffline: Boolean = false,
     hourOfDay: Int = 12,
-  ): RisaEmotion {
+  ): ElenaEmotion {
     val lower = rawText.trim().lowercase(Locale.ROOT)
 
     // ১. সতর্কতা (বিপজ্জনক কমান্ড / ইন্টারনেট বন্ধ / ব্যাটারি খুব কম)
@@ -116,14 +116,14 @@ object RisaEmotionEngine {
         "wipe",
       )
     if (riskyTokens.any { lower.contains(it) } || isOffline) {
-      return RisaEmotion.CAUTION
+      return ElenaEmotion.CAUTION
     }
 
     // ২. অসীম ধৈর্য (রাগ বা একই প্রশ্ন পুনরাবৃত্তি)
     val angerTokens =
       listOf("রাগ", "বিরক্ত", "বোকা", "কিছুই হয়নি", "আবার বলছি", "stupid", "angry", "annoying", "useless")
     if (repeatedQuestion || angerTokens.any { lower.contains(it) }) {
-      return RisaEmotion.INFINITE_PATIENCE
+      return ElenaEmotion.INFINITE_PATIENCE
     }
 
     // ৩. সহানুভূতি (ক্লান্ত / কষ্ট / ভয় / মন ভালো নেই)
@@ -145,7 +145,7 @@ object RisaEmotionEngine {
         "scared",
       )
     if (empathyTokens.any { lower.contains(it) }) {
-      return RisaEmotion.EMPATHY
+      return ElenaEmotion.EMPATHY
     }
 
     // ৪. পেশাদারিত্ব (ইমেইল / কোডিং / আবেদন / জরুরি কাজ)
@@ -164,28 +164,28 @@ object RisaEmotionEngine {
         "প্রফেশনাল",
       )
     if (proTokens.any { lower.contains(it) }) {
-      return RisaEmotion.PROFESSIONAL
+      return ElenaEmotion.PROFESSIONAL
     }
 
     // ৫. উৎসাহ ও আনন্দ (সাফল্য / ভালো খবর)
     val joyTokens =
       listOf("সফল", "পাস করেছি", "জিতেছি", "দারুণ", "চাকরি পেয়েছি", "ভালো খবর", "won", "awesome", "passed", "great news")
     if (joyTokens.any { lower.contains(it) }) {
-      return RisaEmotion.ENTHUSIASM
+      return ElenaEmotion.ENTHUSIASM
     }
 
     // ৬. রসবোধ ও মজা (হাসির কথা বা গভীর রাত + কম ব্যাটারি)
     val witTokens = listOf("মজা", "জোক", "হাসি", "বোরিং", "joke", "funny", "bored")
     if (witTokens.any { lower.contains(it) } || (hourOfDay in 1..4) || (batteryPercent in 1..19)) {
-      return RisaEmotion.WIT
+      return ElenaEmotion.WIT
     }
 
-    return RisaEmotion.INFINITE_PATIENCE
+    return ElenaEmotion.INFINITE_PATIENCE
   }
 
-  fun buildSystemEmotionDirective(emotion: RisaEmotion, batteryPercent: Int = -1): String {
+  fun buildSystemEmotionDirective(emotion: ElenaEmotion, batteryPercent: Int = -1): String {
     val batteryNote =
-      if (emotion == RisaEmotion.WIT && batteryPercent in 1..19) {
+      if (emotion == ElenaEmotion.WIT && batteryPercent in 1..19) {
         " You may lightly joke that the phone battery is under 20% ($batteryPercent%)."
       } else {
         ""
@@ -214,7 +214,7 @@ object RisaEmotionEngine {
 }
 
 @Composable
-fun EmotionEngineCard(currentEmotion: RisaEmotion, modifier: Modifier = Modifier) {
+fun EmotionEngineCard(currentEmotion: ElenaEmotion, modifier: Modifier = Modifier) {
   Card(
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -230,7 +230,7 @@ fun EmotionEngineCard(currentEmotion: RisaEmotion, modifier: Modifier = Modifier
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,
       )
-      RisaEmotion.entries.forEach { emotion ->
+      ElenaEmotion.entries.forEach { emotion ->
         val isActive = emotion == currentEmotion
         Surface(
           color =

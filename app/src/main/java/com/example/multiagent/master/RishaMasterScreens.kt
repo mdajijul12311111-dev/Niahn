@@ -95,11 +95,11 @@ import com.example.multiagent.AgentPersona
 import com.example.multiagent.FirebaseAiAssistant
 import com.example.multiagent.SafeAction
 import com.example.multiagent.SafeActionResult
-import com.example.multiagent.architecture.RishaArchitectureCard
+import com.example.multiagent.architecture.ElenaArchitectureCard
 import com.example.multiagent.character.CharacterActivity
 import com.example.multiagent.character.RenderTier
-import com.example.multiagent.character.RihadOrRishaStage
-import com.example.multiagent.character.RihadRishaWakeMatcher
+import com.example.multiagent.character.ElenaEthanStage
+import com.example.multiagent.character.ElenaEthanWakeMatcher
 import com.example.multiagent.control.CommandExecutionResult
 import com.example.multiagent.control.LoopAndKillGuard
 import com.example.multiagent.control.VoiceCommandController
@@ -107,7 +107,13 @@ import com.example.multiagent.core.ActionOutcome
 import com.example.multiagent.core.CoreSafetyGuard
 import com.example.multiagent.core.PhaseOneActionExecutor
 import com.example.multiagent.flow.FlowStageGuard
+import com.example.multiagent.guard.CommandLoopGuardrailEngine
 import com.example.multiagent.guard.CommandSafetyVerdict
+import com.example.multiagent.guard.LoopGuardrailDashboardCard
+import com.example.multiagent.guard.LoopGuardrailDecision
+import com.example.multiagent.guard.LoopGuardrailManualOverrideDialog
+import com.example.multiagent.guard.LoopGuardrailPersistentBanner
+import com.example.multiagent.guard.LoopGuardrailUiState
 import com.example.multiagent.guard.NoiseAndTargetGuard
 import com.example.multiagent.network.AiNetworkClient
 import com.example.multiagent.network.AiProviderOption
@@ -118,7 +124,7 @@ import com.example.multiagent.outside.OutsideControlBus
 import com.example.multiagent.outside.OutsideControlForegroundService
 import com.example.multiagent.outside.OutsidePermissionHelper
 import com.example.multiagent.permissions.FeaturePermissionController
-import com.example.multiagent.permissions.RisaPermissionGuideCard
+import com.example.multiagent.permissions.ElenaPermissionGuideCard
 import com.example.multiagent.permissions.PermissionItemStatus
 import com.example.multiagent.service.ContinuousVoiceForegroundService
 import com.example.multiagent.settings.AppPreferences
@@ -152,8 +158,8 @@ import com.example.multiagent.messaging.PendingMessageConfirmation
 import com.example.multiagent.messaging.SmartMessagingManager
 import com.example.multiagent.messaging.SmartReplyBottomSheet
 import com.example.multiagent.emotion.EmotionEngineCard
-import com.example.multiagent.emotion.RisaEmotion
-import com.example.multiagent.emotion.RisaEmotionEngine
+import com.example.multiagent.emotion.ElenaEmotion
+import com.example.multiagent.emotion.ElenaEmotionEngine
 import com.example.multiagent.pipeline.MultiIntentPipelineEngine
 import com.example.multiagent.pipeline.PipelineTraceCard
 import com.example.multiagent.pipeline.PipelineTraceStep
@@ -163,10 +169,10 @@ import com.example.multiagent.security.OwnerVoiceAndSelfUpdateCard
 import com.example.multiagent.support.CustomerSupportFlowCard
 import com.example.multiagent.support.CustomerSupportManager
 import com.example.multiagent.system.SystemControlActions
-import com.example.multiagent.today.TodayRishaSpecCard
-import com.example.multiagent.ui.RishaLiveAssistantLogic
-import com.example.multiagent.ui.RishaLiveAssistantScreen
-import com.example.multiagent.ui.RishaOrbLayout
+import com.example.multiagent.today.TodayElenaSpecCard
+import com.example.multiagent.ui.ElenaLiveAssistantLogic
+import com.example.multiagent.ui.ElenaLiveAssistantScreen
+import com.example.multiagent.ui.ElenaOrbLayout
 import com.example.multiagent.firebase.CloudAccountCard
 import com.example.multiagent.firebase.CloudSyncViewModel
 import com.example.multiagent.firebase.CloudUiState
@@ -187,7 +193,7 @@ import com.example.multiagent.ui.PaginatedNotesCard
 import com.example.multiagent.ui.PersonaAndSecuritySettingsScreen
 import com.example.multiagent.ui.VoiceLockTimeoutPickerCard
 import com.example.multiagent.ui.PersonaSecuritySettingsState
-import com.example.multiagent.ui.RishaRealCapabilitiesCard
+import com.example.multiagent.ui.ElenaRealCapabilitiesCard
 import com.example.multiagent.ui.ScreenModeBadge
 import com.example.multiagent.ui.ShortActionEntry
 import com.example.multiagent.ui.SupportedAppsDirectoryCard
@@ -239,7 +245,7 @@ enum class AppTab(val title: String, val icon: ImageVector, val testTag: String)
 }
 
 @Composable
-fun RishaMasterApp(
+fun ElenaMasterApp(
   isDarkTheme: Boolean = true,
   onToggleDarkTheme: (Boolean) -> Unit = {},
   cloudSyncViewModel: CloudSyncViewModel? = null,
@@ -288,6 +294,22 @@ fun RishaMasterApp(
   }
   val roomAuditLogs =
     securityAuditRepo.allLogs.collectAsStateWithLifecycle(initialValue = emptyList()).value
+  val loopGuardrailEngine = remember { CommandLoopGuardrailEngine.shared }
+  val loopGuardrailState by loopGuardrailEngine.uiState.collectAsStateWithLifecycle()
+  var showLoopOverrideDialog by remember { mutableStateOf(false) }
+  DisposableEffect(loopGuardrailEngine, securityAuditRepo) {
+    loopGuardrailEngine.setAuditCallback { source, message, severity ->
+      scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        securityAuditRepo.logEvent(source = source, message = message, severity = severity)
+      }
+    }
+    onDispose { loopGuardrailEngine.setAuditCallback(null) }
+  }
+  LaunchedEffect(loopGuardrailState.activeIncident?.id) {
+    if (loopGuardrailState.activeIncident != null) {
+      showLoopOverrideDialog = true
+    }
+  }
   var voiceLockTtlMinutes by remember { mutableStateOf(appPrefs.getVoiceLockTtlMinutes()) }
   var pendingVoiceLock by remember {
     mutableStateOf<Pair<VoiceLockDecision.RequireVerification, () -> Unit>?>(null)
@@ -407,7 +429,7 @@ fun RishaMasterApp(
     }
   var activeRole by remember {
     mutableStateOf(
-      if (initialVoiceProfile == VoiceProfile.MALE) CharacterRole.RIHAD else CharacterRole.RISHA
+      if (initialVoiceProfile == VoiceProfile.MALE) CharacterRole.ETHAN else CharacterRole.ELENA
     )
   }
   var currentMood by remember { mutableStateOf(EmotionalMood.CALM) }
@@ -500,7 +522,7 @@ fun RishaMasterApp(
   var showSmartReplySheet by remember { mutableStateOf(false) }
   var smartReplySuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
   var isGeneratingSmartReplies by remember { mutableStateOf(false) }
-  var currentEmotion by remember { mutableStateOf(RisaEmotion.INFINITE_PATIENCE) }
+  var currentEmotion by remember { mutableStateOf(ElenaEmotion.INFINITE_PATIENCE) }
   var lastUserPromptText by remember { mutableStateOf("") }
   var memUserName by remember { mutableStateOf(appPrefs.getUserName()) }
   var memBirthday by remember { mutableStateOf(appPrefs.getUserBirthday()) }
@@ -511,7 +533,7 @@ fun RishaMasterApp(
   var liveSessionControllerRef by remember {
     mutableStateOf<LiveConversationSessionController?>(null)
   }
-  var rishaLiveSessionRef by remember {
+  var elenaLiveSessionRef by remember {
     mutableStateOf<LiveConversationSessionController?>(null)
   }
   lateinit var voiceCycleManager: AssistantVoiceCycleManager
@@ -563,7 +585,7 @@ fun RishaMasterApp(
 
   fun applySettingsSnapshot(snap: SettingsSnapshot) {
     val targetRole =
-      if (snap.persona == VoiceProfile.MALE.name) CharacterRole.RIHAD else CharacterRole.RISHA
+      if (snap.persona == VoiceProfile.MALE.name) CharacterRole.ETHAN else CharacterRole.ELENA
     selectCharacterRole(targetRole)
     val clampedSpeed = snap.voiceSpeed.coerceIn(0.9f, 1.2f)
     moodConfig = moodConfig.copy(speechRateMultiplier = clampedSpeed)
@@ -750,7 +772,7 @@ fun RishaMasterApp(
       wakeListener.setEnabled(false)
       voiceCycleManager.stopAllVoice()
       liveSessionControllerRef?.killLiveImmediately()
-      rishaLiveSessionRef?.killLiveImmediately()
+      elenaLiveSessionRef?.killLiveImmediately()
       step2TtsManager.stopSpeaking()
       ContinuousVoiceForegroundService.stopService(context)
       OutsideControlBus.triggerKillSwitch()
@@ -760,6 +782,27 @@ fun RishaMasterApp(
       val msg = "সব অ্যাকশন তৎক্ষণাৎ বন্ধ করা হয়েছে।"
       pushLog("TERMINATE", "গার্ড", msg)
       speak(msg)
+      return
+    }
+
+    val loopDecision =
+      loopGuardrailEngine.evaluateAndRecord(
+        rawCommand = clean,
+        category = "CMD",
+        source = "ElenaMaster",
+      )
+    if (loopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
+      showLoopOverrideDialog = true
+      if (loopDecision.isNewlyTripped) {
+        handsFreeOn = false
+        wakeListener.setEnabled(false)
+        voiceCycleManager.stopAllVoice()
+        ContinuousVoiceForegroundService.stopService(context)
+        pushLog("LOOP_GUARD", "গার্ড", loopDecision.incident.reasonBn)
+        speak("অবিরাম কমান্ড লুপ ধরা পড়েছে। অনুগ্রহ করে স্ক্রিনে Manual Override চাপুন।")
+      } else {
+        pushLog("LOOP_GUARD", "গার্ড", "লুপ গার্ড লকড — Manual Override বাকি।")
+      }
       return
     }
 
@@ -1031,7 +1074,7 @@ fun RishaMasterApp(
       return
     }
 
-    val strippedForParser = RihadRishaWakeMatcher.stripCharacterName(clean).ifBlank { clean }
+    val strippedForParser = ElenaEthanWakeMatcher.stripCharacterName(clean).ifBlank { clean }
     val parsedCmd = CommandIntentParser.parse(strippedForParser)
     val stepCmd = StepOneCommandParser.parse(strippedForParser)
 
@@ -1258,7 +1301,7 @@ fun RishaMasterApp(
                     userMessage =
                       "তুমি এখন ${activeRole.banglaName}। মুড: ${currentMood.label}। $clean",
                     persona =
-                      if (activeRole == CharacterRole.RISHA) AgentPersona.CUTE_ROMANTIC
+                      if (activeRole == CharacterRole.ELENA) AgentPersona.CUTE_ROMANTIC
                       else AgentPersona.CALM_STRATEGIST,
                     userName = memUserName,
                     pinnedMemory = appPrefs.buildMemorySummary(),
@@ -1283,7 +1326,7 @@ fun RishaMasterApp(
             firebaseAiAssistant.streamReply(
               userMessage = "তুমি এখন ${activeRole.banglaName}। মুড: ${currentMood.label}। $clean",
               persona =
-                if (activeRole == CharacterRole.RISHA) AgentPersona.CUTE_ROMANTIC
+                if (activeRole == CharacterRole.ELENA) AgentPersona.CUTE_ROMANTIC
                 else AgentPersona.CALM_STRATEGIST,
               userName = "",
               pinnedMemory = "চরিত্র: ${activeRole.banglaName}",
@@ -1371,6 +1414,15 @@ fun RishaMasterApp(
     }
   }
 
+  val applyLoopManualOverride: () -> Unit = {
+    loopGuardrailEngine.applyManualOverride()
+    showLoopOverrideDialog = false
+    val msg = "Manual Override অনুমোদিত — ইনফিনিট লুপ গার্ড আনলক ও ইতিহাস পরিষ্কার হয়েছে।"
+    pushLog("LOOP_OVERRIDE", "গার্ড", msg)
+    appendLiveLog(msg)
+    speak(msg)
+  }
+
   val notifPermissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
       hasNotifPermissionLive = granted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
@@ -1381,13 +1433,13 @@ fun RishaMasterApp(
       )
     }
 
-  val rishaLiveSession = remember {
+  val elenaLiveSession = remember {
     LiveConversationSessionController(
       context = context.applicationContext,
       onStateChanged = { nextUi ->
         liveAssistantUi = nextUi
         liveAvatarState =
-          RishaLiveAssistantLogic.mapLivePhaseToAvatarState(nextUi.phase, step1Guard.isStopped)
+          ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(nextUi.phase, step1Guard.isStopped)
         if (nextUi.phase != LiveSessionPhase.LIVE_LISTENING) {
           OutsideActionHub.setListeningState(false, notifyListener = false)
         }
@@ -1415,7 +1467,28 @@ fun RishaMasterApp(
           OutsideActionHub.tripKillSwitch()
           appendLiveLog(stopMsg)
           pushLog("TERMINATE", "গার্ড", stopMsg)
-          rishaLiveSessionRef?.killLiveImmediately(stopMsg)
+          elenaLiveSessionRef?.killLiveImmediately(stopMsg)
+          return@LiveConversationSessionController
+        }
+
+        val liveLoopDecision =
+          loopGuardrailEngine.evaluateAndRecord(
+            rawCommand = spokenText,
+            category = "LIVE_TURN",
+            source = "ElenaLiveSession",
+          )
+        if (liveLoopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
+          isLiveCallActive = false
+          showLoopOverrideDialog = true
+          if (liveLoopDecision.isNewlyTripped) {
+            pushLog("LOOP_GUARD", "গার্ড", liveLoopDecision.incident.reasonBn)
+            appendLiveLog(liveLoopDecision.incident.reasonBn)
+            step2TtsManager.speak(
+              "অবিরাম কমান্ড লুপ ধরা পড়েছে। স্ক্রিনে Manual Override চাপুন।",
+              moodConfig,
+            )
+          }
+          elenaLiveSessionRef?.returnToStandby("লুপ গার্ড লকড — Manual Override প্রয়োজন।")
           return@LiveConversationSessionController
         }
 
@@ -1436,7 +1509,7 @@ fun RishaMasterApp(
           isLiveCallActive = false
           val blockedMsg = "Kill Switch চালু আছে; আগে সক্রিয় করুন।"
           appendLiveLog(blockedMsg)
-          rishaLiveSessionRef?.returnToStandby(blockedMsg)
+          elenaLiveSessionRef?.returnToStandby(blockedMsg)
           return@LiveConversationSessionController
         }
 
@@ -1447,7 +1520,7 @@ fun RishaMasterApp(
           val pauseMsg = "ফোন কল চলমান শনাক্ত হয়েছে; মাইক্রোফোন সংঘর্ষ এড়াতে লাইভ AI কল অটো-পজ করা হয়েছে।"
           appendLiveLog(pauseMsg)
           pushLog("CALL_GUARD", "গার্ড", pauseMsg)
-          rishaLiveSessionRef?.returnToStandby(pauseMsg)
+          elenaLiveSessionRef?.returnToStandby(pauseMsg)
           return@LiveConversationSessionController
         }
         liveCallPausedForPhone = false
@@ -1460,7 +1533,7 @@ fun RishaMasterApp(
           pushLog("SAFETY", "গার্ড", bridgeRoute.noteBn)
           onSpeakReply(bridgeRoute.noteBn)
           step2TtsManager.speak(bridgeRoute.noteBn, moodConfig)
-          rishaLiveSessionRef?.returnToStandby(bridgeRoute.noteBn)
+          elenaLiveSessionRef?.returnToStandby(bridgeRoute.noteBn)
           return@LiveConversationSessionController
         }
 
@@ -1615,7 +1688,7 @@ fun RishaMasterApp(
               "${policy.promptBn} (${stageCheck.messageBn})"
             !stageCheck.allowed -> {
               appendLiveLog(stageCheck.messageBn)
-              rishaLiveSessionRef?.returnToStandby(stageCheck.messageBn)
+              elenaLiveSessionRef?.returnToStandby(stageCheck.messageBn)
               return@LiveConversationSessionController
             }
             policy is VisionPolicyResult.UnsupportedOnCurrentPlatform -> policy.reasonBn
@@ -1638,7 +1711,7 @@ fun RishaMasterApp(
                       "অর্ডার নিশ্চিত করতে আপনার নাম, ফোন নম্বর এবং ঠিকানা জানান, অথবা ড্যাশবোর্ডের Support কার্ড থেকে WhatsApp-এ পাঠান।"
                     kbHit != null -> kbHit
                     else ->
-                      RishaLiveAssistantLogic.buildShortAssistantReply(
+                      ElenaLiveAssistantLogic.buildShortAssistantReply(
                         spokenText = spokenText,
                         parsed = parsed,
                         mood = nextMood,
@@ -1663,20 +1736,20 @@ fun RishaMasterApp(
         )
 
         scope.launch {
-          delay(RishaLiveAssistantLogic.estimateSpeakDelayMs(replyText))
+          delay(ElenaLiveAssistantLogic.estimateSpeakDelayMs(replyText))
           if (step1Guard.isStopped) return@launch
           val phoneBusy = VoiceCallControlManager.isPhoneCallAudioActive(context.applicationContext)
           if (phoneBusy) {
             liveCallPausedForPhone = true
             isLiveCallActive = false
-            rishaLiveSessionRef?.returnToStandby("ফোন কল চলমান; লাইভ AI কল পজ করা হয়েছে।")
+            elenaLiveSessionRef?.returnToStandby("ফোন কল চলমান; লাইভ AI কল পজ করা হয়েছে।")
           } else if (isLiveCallActive && pendingCallConfirmation == null && liveCallTurnCount < 10) {
             liveCallTurnCount += 1
-            rishaLiveSessionRef?.startLiveTurn(selectedLanguageTag)
+            elenaLiveSessionRef?.startLiveTurn(selectedLanguageTag)
           } else {
             if (liveCallTurnCount >= 10) isLiveCallActive = false
             OutsideActionHub.setListeningState(false, notifyListener = false)
-            rishaLiveSessionRef?.markTurnCompleteToStandby("Standby · Tap Listen")
+            elenaLiveSessionRef?.markTurnCompleteToStandby("Standby · Tap Listen")
           }
         }
       },
@@ -1689,12 +1762,12 @@ fun RishaMasterApp(
       },
     )
   }
-  LaunchedEffect(rishaLiveSession) { rishaLiveSessionRef = rishaLiveSession }
+  LaunchedEffect(elenaLiveSession) { elenaLiveSessionRef = elenaLiveSession }
 
   var pendingBgVoiceStart by remember { mutableStateOf(false) }
   var pendingOutsideControlStart by remember { mutableStateOf(false) }
   var pendingLiveTurnStart by remember { mutableStateOf(false) }
-  var pendingRishaLiveStart by remember { mutableStateOf(false) }
+  var pendingElenaLiveStart by remember { mutableStateOf(false) }
 
   val permissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -1707,8 +1780,8 @@ fun RishaMasterApp(
           DualOutsideControlService.start(context)
           pushLog("OUTSIDE", "সিস্টেম", "Outside Control নোটিফিকেশন বার চালু হয়েছে।")
           speak("আউটসাইড কন্ট্রোল চালু হয়েছে।")
-        } else if (pendingRishaLiveStart) {
-          pendingRishaLiveStart = false
+        } else if (pendingElenaLiveStart) {
+          pendingElenaLiveStart = false
           step1Guard.resume()
           isTerminated = false
           actionGuard.isKillSwitchEnabled = false
@@ -1720,7 +1793,7 @@ fun RishaMasterApp(
           OutsideSignalBus.clearKill()
           OutsideActionHub.clearKillForListen()
           ContinuousVoiceForegroundService.stopService(context)
-          rishaLiveSession.startLiveTurn(selectedLanguageTag)
+          elenaLiveSession.startLiveTurn(selectedLanguageTag)
         } else if (pendingLiveTurnStart) {
           pendingLiveTurnStart = false
           ContinuousVoiceForegroundService.stopService(context)
@@ -1742,7 +1815,7 @@ fun RishaMasterApp(
         pendingBgVoiceStart = false
         pendingOutsideControlStart = false
         pendingLiveTurnStart = false
-        pendingRishaLiveStart = false
+        pendingElenaLiveStart = false
         handsFreeStatus = "মাইক্রোফোন পারমিশন দেওয়া হয়নি।"
         appendLiveLog("মাইক্রোফোন অনুমতি না থাকায় ভয়েস চালু করা যায়নি।")
         speak("মাইক্রোফোন পারমিশন ছাড়া ভয়েস কন্ট্রোল চালু হবে না।")
@@ -1771,11 +1844,11 @@ fun RishaMasterApp(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
           PackageManager.PERMISSION_GRANTED
       if (!micOk) {
-        pendingRishaLiveStart = true
+        pendingElenaLiveStart = true
         permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
       } else {
         OutsideActionHub.setListeningState(true, notifyListener = false)
-        rishaLiveSession.startLiveTurn(selectedLanguageTag)
+        elenaLiveSession.startLiveTurn(selectedLanguageTag)
       }
       pushLog("OUTSIDE_LISTEN", "সিস্টেম", "Outside Control থেকে ভয়েস লিসেনিং চালু।")
     }
@@ -1791,7 +1864,7 @@ fun RishaMasterApp(
       wakeListener.setEnabled(false)
       voiceCycleManager.stopAllVoice()
       liveSessionController.killLiveImmediately()
-      rishaLiveSession.killLiveImmediately("বাইরের Stop / Kill চাপায় সব কাজ সাথে সাথে বন্ধ।")
+      elenaLiveSession.killLiveImmediately("বাইরের Stop / Kill চাপায় সব কাজ সাথে সাথে বন্ধ।")
       step2TtsManager.stopSpeaking()
       ContinuousVoiceForegroundService.stopService(context)
       voiceEngine.stopVoice()
@@ -1814,7 +1887,7 @@ fun RishaMasterApp(
       wakeListener.setEnabled(false)
       voiceCycleManager.release()
       liveSessionController.destroy()
-      rishaLiveSession.destroy()
+      elenaLiveSession.destroy()
       step2TtsManager.release()
       ambiencePlayer.stop()
     }
@@ -1871,6 +1944,12 @@ fun RishaMasterApp(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
           )
         }
+        LoopGuardrailPersistentBanner(
+          state = loopGuardrailState,
+          onOpenOverrideDialog = { showLoopOverrideDialog = true },
+          onManualOverrideNow = applyLoopManualOverride,
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (selectedTab) {
           AppTab.HANDS_FREE -> {
@@ -2098,7 +2177,7 @@ fun RishaMasterApp(
                   wakeListener.setEnabled(false)
                   voiceCycleManager.stopAllVoice()
                   liveSessionController.killLiveImmediately()
-                  rishaLiveSession.killLiveImmediately()
+                  elenaLiveSession.killLiveImmediately()
                   step2TtsManager.stopSpeaking()
                   ContinuousVoiceForegroundService.stopService(context)
                   OutsideControlBus.triggerKillSwitch()
@@ -2173,14 +2252,14 @@ fun RishaMasterApp(
               dualOutsideState.isServiceRunning || outsideControlState.isServiceRunning
             val onLiveListen: () -> Unit = {
               if (!hasMicPermForLive) {
-                pendingRishaLiveStart = true
+                pendingElenaLiveStart = true
                 permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
               } else if (VoiceCallControlManager.isPhoneCallAudioActive(context.applicationContext)) {
                 liveCallPausedForPhone = true
                 isLiveCallActive = false
                 val msg = "ফোন কল চালু থাকায় মাইক্রোফোন সংঘর্ষ এড়াতে লাইভ AI পজ রাখা হয়েছে।"
                 appendLiveLog(msg)
-                rishaLiveSession.returnToStandby(msg)
+                elenaLiveSession.returnToStandby(msg)
               } else {
                 liveCallPausedForPhone = false
                 // কথা বলার মাঝখানে চাপলে সাথে সাথে TTS থামিয়ে ইন্টারাপ্ট লিসেনিং
@@ -2200,7 +2279,7 @@ fun RishaMasterApp(
                 OutsideActionHub.clearKillForListen()
                 OutsideActionHub.setListeningState(true, notifyListener = false)
                 ContinuousVoiceForegroundService.stopService(context)
-                rishaLiveSession.startLiveTurn(selectedLanguageTag)
+                elenaLiveSession.startLiveTurn(selectedLanguageTag)
               }
             }
             val onToggleLiveCall: () -> Unit = {
@@ -2209,10 +2288,10 @@ fun RishaMasterApp(
                 liveCallTurnCount = 0
                 step2TtsManager.stopSpeaking()
                 ContinuousVoiceForegroundService.stopService(context)
-                rishaLiveSession.returnToStandby("লাইভ ভয়েস কল শেষ; Standby-তে ফেরা হয়েছে।")
+                elenaLiveSession.returnToStandby("লাইভ ভয়েস কল শেষ; Standby-তে ফেরা হয়েছে।")
                 appendLiveLog("লাইভ ভয়েস কল বন্ধ করা হয়েছে।")
               } else if (!hasMicPermForLive) {
-                pendingRishaLiveStart = true
+                pendingElenaLiveStart = true
                 permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
               } else if (VoiceCallControlManager.isPhoneCallAudioActive(context.applicationContext)) {
                 liveCallPausedForPhone = true
@@ -2243,7 +2322,7 @@ fun RishaMasterApp(
               step2TtsManager.stopSpeaking()
               voiceEngine.stopVoice()
               ContinuousVoiceForegroundService.stopService(context)
-              rishaLiveSession.killLiveImmediately(
+              elenaLiveSession.killLiveImmediately(
                 "Kill Switch চালু — ০ দেরিতে সব কাজ ও ভয়েস বন্ধ।"
               )
               appendLiveLog("Kill Switch: সব অ্যাকশন ও লিসেনিং সাথে সাথে বন্ধ।")
@@ -2261,7 +2340,7 @@ fun RishaMasterApp(
                     else -> "সিস্টেম" to entry
                   }
                 }
-              RishaOrbLayout(
+              ElenaOrbLayout(
                 avatarState = liveAvatarState,
                 standbyBadge =
                   "${liveAvatarState.label} • Outside: ${if (outsideRunning) "ON" else "OFF"} • ${moodConfig.voiceProfile.labelBn}",
@@ -2291,9 +2370,30 @@ fun RishaMasterApp(
                 onKillClick = onLiveKill,
                 onSwitchToPanelView = { useOrbLayout = false },
                 onSendTextCommand = { typed ->
+                  if (loopGuardrailState.isLocked &&
+                    !CommandLoopGuardrailEngine.isEmergencyStopCommand(typed)
+                  ) {
+                    showLoopOverrideDialog = true
+                    appendLiveLog("লুপ গার্ড লকড — আগে Manual Override চাপুন।")
+                    return@ElenaOrbLayout
+                  }
                   appendLiveLog("আপনি: $typed")
                   val typedMsgReq = SmartMessagingManager.parseMessageCommand(typed)
                   val typedCallReq = VoiceCallControlManager.parseCallCommand(typed)
+                  if (typedMsgReq != null || typedCallReq != null) {
+                    val orbDecision =
+                      loopGuardrailEngine.evaluateAndRecord(
+                        rawCommand = typed,
+                        category = "ORB_TEXT",
+                        source = "OrbTextInput",
+                      )
+                    if (orbDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
+                      showLoopOverrideDialog = true
+                      pushLog("LOOP_GUARD", "গার্ড", orbDecision.incident.reasonBn)
+                      appendLiveLog(orbDecision.incident.reasonBn)
+                      return@ElenaOrbLayout
+                    }
+                  }
                   when {
                     typedMsgReq != null -> {
                       val (voiceOk, voiceNote) = voiceGuard.verify()
@@ -2349,15 +2449,15 @@ fun RishaMasterApp(
                           typed.trim().equals(lastUserPromptText.trim(), ignoreCase = true)
                         lastUserPromptText = typed
                         val detected =
-                          RisaEmotionEngine.detectEmotion(
+                          ElenaEmotionEngine.detectEmotion(
                             context = context.applicationContext,
                             rawText = typed,
                             repeatedQuestion = isRepeated,
                           )
                         currentEmotion = detected
-                        val batteryPct = RisaEmotionEngine.readBatteryPercent(context.applicationContext)
+                        val batteryPct = ElenaEmotionEngine.readBatteryPercent(context.applicationContext)
                         val emotionDirective =
-                          RisaEmotionEngine.buildSystemEmotionDirective(detected, batteryPct)
+                          ElenaEmotionEngine.buildSystemEmotionDirective(detected, batteryPct)
                         val memorySummary =
                           listOfNotNull(
                               "চরিত্র: ${activeRole.banglaName}",
@@ -2370,7 +2470,7 @@ fun RishaMasterApp(
                               userMessage =
                                 "$emotionDirective\nতুমি ${activeRole.banglaName}। বাংলা, ইংরেজি বা বাংলিশে করা প্রশ্নের পরিষ্কার, ব্যবহারযোগ্য উত্তর দাও: $typed",
                               persona =
-                                if (activeRole == CharacterRole.RISHA) AgentPersona.CUTE_ROMANTIC
+                                if (activeRole == CharacterRole.ELENA) AgentPersona.CUTE_ROMANTIC
                                 else AgentPersona.CALM_STRATEGIST,
                               userName = memUserName,
                               pinnedMemory = memorySummary,
@@ -2594,7 +2694,7 @@ fun RishaMasterApp(
                   else -> "Safe Guard সক্রিয় — উচ্চ ঝুঁকির কাজে কনফার্মেশন চালু" to false
                 }
 
-              RishaLiveAssistantScreen(
+              ElenaLiveAssistantScreen(
                 liveUi = liveAssistantUi,
                 avatarState = liveAvatarState,
                 moodConfig = moodConfig,
@@ -2638,8 +2738,8 @@ fun RishaMasterApp(
                 },
                 onToggleVoiceProfile = {
                   val nextRole =
-                    if (activeRole == CharacterRole.RISHA) CharacterRole.RIHAD
-                    else CharacterRole.RISHA
+                    if (activeRole == CharacterRole.ELENA) CharacterRole.ETHAN
+                    else CharacterRole.ELENA
                   selectCharacterRole(nextRole)
                 },
                 onToggleMoodLock = {
@@ -2735,6 +2835,13 @@ fun RishaMasterApp(
               voiceSpeed = moodConfig.speechRateMultiplier,
               ambienceMode = ambienceMode,
               onPreviewVoice = previewCurrentVoice,
+              loopGuardrailState = loopGuardrailState,
+              onLoopManualOverride = applyLoopManualOverride,
+              onResetLoopWindow = {
+                loopGuardrailEngine.resetWindowOnly()
+                pushLog("LOOP_GUARD", "গার্ড", "লুপ গার্ড ট্র্যাকিং উইন্ডো রিসেট করা হয়েছে।")
+              },
+              onInspectLoopIncident = { showLoopOverrideDialog = true },
               autoFlowState = autoFlowState,
               activeTalkMode =
                 when {
@@ -3028,8 +3135,8 @@ fun RishaMasterApp(
                 onSave = { updated ->
                   runWithVoiceLock(ProtectedAction.SECURITY_SETTINGS) {
                     val targetRole =
-                      if (updated.voiceProfile == VoiceProfile.FEMALE) CharacterRole.RISHA
-                      else CharacterRole.RIHAD
+                      if (updated.voiceProfile == VoiceProfile.FEMALE) CharacterRole.ELENA
+                      else CharacterRole.ETHAN
                     selectCharacterRole(targetRole)
                     val clampedSpeed = updated.voiceSpeed.coerceIn(0.9f, 1.2f)
                     moodConfig = moodConfig.copy(speechRateMultiplier = clampedSpeed)
@@ -3181,7 +3288,7 @@ fun RishaMasterApp(
               },
               onSelectVoiceProfile = { profile ->
                 val targetRole =
-                  if (profile == VoiceProfile.FEMALE) CharacterRole.RISHA else CharacterRole.RIHAD
+                  if (profile == VoiceProfile.FEMALE) CharacterRole.ELENA else CharacterRole.ETHAN
                 selectCharacterRole(targetRole)
               },
               onChangeVoiceSpeed = { speed ->
@@ -3454,6 +3561,35 @@ fun RishaMasterApp(
         onDismiss = { showSmartReplySheet = false },
       )
     }
+
+    val activeLoopIncident = loopGuardrailState.activeIncident
+    if (showLoopOverrideDialog && activeLoopIncident != null) {
+      LoopGuardrailManualOverrideDialog(
+        incident = activeLoopIncident,
+        onApproveManualOverride = applyLoopManualOverride,
+        onEngageKillSwitch = {
+          showLoopOverrideDialog = false
+          isTerminated = true
+          actionGuard.isKillSwitchEnabled = true
+          ActionGuard.shared.engageKillSwitch("Loop guardrail kill switch")
+          loopAndKillGuard.tripKillSwitch()
+          coreSafetyGuard.activateKillSwitch()
+          stepOneGuard.tripKillSwitch()
+          step1Guard.tripKillSwitch()
+          handsFreeOn = false
+          wakeListener.setEnabled(false)
+          voiceCycleManager.stopAllVoice()
+          ContinuousVoiceForegroundService.stopService(context)
+          OutsideControlBus.triggerKillSwitch()
+          OutsideSignalBus.triggerKill()
+          OutsideActionHub.tripKillSwitch()
+          liveSessionController.killLiveImmediately()
+          elenaLiveSession.killLiveImmediately()
+          pushLog("TERMINATE", "গার্ড", "লুপ গার্ডরেল থেকে Kill Switch চালু করা হয়েছে।")
+        },
+        onDismissKeepLocked = { showLoopOverrideDialog = false },
+      )
+    }
   }
 }
 
@@ -3480,16 +3616,16 @@ private fun ChatTabContent(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       FilterChip(
-        selected = activeRole == CharacterRole.RISHA,
-        onClick = { onSelectRole(CharacterRole.RISHA) },
+        selected = activeRole == CharacterRole.ELENA,
+        onClick = { onSelectRole(CharacterRole.ELENA) },
         label = { Text("Elena (Female)") },
-        modifier = Modifier.heightIn(min = 48.dp).testTag("role_chip_risha"),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("role_chip_elena"),
       )
       FilterChip(
-        selected = activeRole == CharacterRole.RIHAD,
-        onClick = { onSelectRole(CharacterRole.RIHAD) },
+        selected = activeRole == CharacterRole.ETHAN,
+        onClick = { onSelectRole(CharacterRole.ETHAN) },
         label = { Text("Ethan (Male)") },
-        modifier = Modifier.heightIn(min = 48.dp).testTag("role_chip_rihad"),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("role_chip_ethan"),
       )
       Spacer(modifier = Modifier.weight(1f))
       val liveActive =
@@ -3547,7 +3683,7 @@ private fun ChatTabContent(
       }
     }
 
-    RihadOrRishaStage(
+    ElenaEthanStage(
       gender = activeRole.voiceGender,
       activity = if (isSpeaking) CharacterActivity.TALKING else CharacterActivity.IDLE,
       tier = RenderTier.HIGH_2K,
@@ -3624,11 +3760,15 @@ private fun DashboardTabContent(
   outsideControlStatus: String,
   voiceScore: Float,
   ownerPhrase: String,
-  currentEmotion: RisaEmotion = RisaEmotion.INFINITE_PATIENCE,
+  currentEmotion: ElenaEmotion = ElenaEmotion.INFINITE_PATIENCE,
   voiceProfile: VoiceProfile = VoiceProfile.FEMALE,
   voiceSpeed: Float = 1.0f,
   ambienceMode: AmbienceMode = AmbienceMode.OFF,
   onPreviewVoice: () -> Unit = {},
+  loopGuardrailState: LoopGuardrailUiState = LoopGuardrailUiState(),
+  onLoopManualOverride: () -> Unit = {},
+  onResetLoopWindow: () -> Unit = {},
+  onInspectLoopIncident: () -> Unit = {},
   autoFlowState: AutoActionState = AutoActionState.Idle,
   activeTalkMode: TalkMode = TalkMode.COMMAND_ONLY,
   talkTimeoutSecOverride: Int? = null,
@@ -3686,6 +3826,13 @@ private fun DashboardTabContent(
       onListenClick = onDashListenClick,
       onConfirmClick = onConfirmAutoFlow,
       onKillClick = onDashKillClick,
+    )
+
+    LoopGuardrailDashboardCard(
+      state = loopGuardrailState,
+      onManualOverride = onLoopManualOverride,
+      onResetWindow = onResetLoopWindow,
+      onInspectIncident = onInspectLoopIncident,
     )
 
     OwnerVoiceAndSelfUpdateCard(
@@ -3816,7 +3963,7 @@ private fun DashboardTabContent(
     }
 
     CollapsibleSpecsSection(cardCount = 13) {
-      RishaRealCapabilitiesCard()
+      ElenaRealCapabilitiesCard()
 
       CallControlSpecCard()
 
@@ -3826,7 +3973,7 @@ private fun DashboardTabContent(
 
       FourBridgeControlCard()
 
-      RisaPermissionGuideCard()
+      ElenaPermissionGuideCard()
 
       SupportedAppsDirectoryCard()
 
@@ -3843,9 +3990,9 @@ private fun DashboardTabContent(
 
       PipelineTraceCard(trace = latestPipelineTrace, toolJson = latestToolJson)
 
-      RishaArchitectureCard()
+      ElenaArchitectureCard()
 
-      TodayRishaSpecCard()
+      TodayElenaSpecCard()
     }
 
     if (!isTerminated) {

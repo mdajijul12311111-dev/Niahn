@@ -110,7 +110,7 @@ class VoiceAmbiencePlayer {
         }
         releaseTrackSafely()
       }
-    thread.name = "risa-ambience-player"
+    thread.name = "elena-ambience-player"
     thread.isDaemon = true
     workerThread = thread
     thread.start()

@@ -44,7 +44,7 @@ import com.example.multiagent.step2.VoiceProfile
 import com.example.multiagent.voice.LiveSessionPhase
 import com.example.multiagent.voice.LiveTurnUiState
 
-object RishaLiveAssistantLogic {
+object ElenaLiveAssistantLogic {
   fun mapLivePhaseToAvatarState(
     phase: LiveSessionPhase,
     isGuardStopped: Boolean,
@@ -86,7 +86,7 @@ object RishaLiveAssistantLogic {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RishaLiveAssistantScreen(
+fun ElenaLiveAssistantScreen(
   liveUi: LiveTurnUiState,
   avatarState: AvatarState,
   moodConfig: VoiceMoodConfig,

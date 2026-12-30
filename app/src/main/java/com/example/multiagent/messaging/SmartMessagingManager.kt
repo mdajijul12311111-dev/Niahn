@@ -43,17 +43,6 @@ object SmartMessagingManager {
       "ethan",
       "এলেনা",
       "ইথান",
-      "হেই রিশা",
-      "হেই রিহাদ",
-      "hey risha",
-      "hey rihad",
-      "hey risa",
-      "রিশা",
-      "রিহাদ",
-      "risha",
-      "risa",
-      "rihad",
-      "rishad",
     )
 
   private fun stripLeadingWake(text: String): String {

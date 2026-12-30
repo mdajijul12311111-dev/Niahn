@@ -7,55 +7,55 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RishaLiveAssistantLogicTest {
+class ElenaLiveAssistantLogicTest {
 
   @Test
   fun mapLivePhaseToAvatarState_mapsAllPhasesAndGuardStopped() {
     assertEquals(
       AvatarState.IDLE,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.STANDBY, false),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.STANDBY, false),
     )
     assertEquals(
       AvatarState.STOPPED,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.STANDBY, true),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.STANDBY, true),
     )
     assertEquals(
       AvatarState.LISTENING,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_LISTENING, false),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_LISTENING, false),
     )
     assertEquals(
       AvatarState.EXECUTING,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_THINKING, false),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_THINKING, false),
     )
     assertEquals(
       AvatarState.SPEAKING,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_SPEAKING, false),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_SPEAKING, false),
     )
     assertEquals(
       AvatarState.STOPPED,
-      RishaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_STOPPED, false),
+      ElenaLiveAssistantLogic.mapLivePhaseToAvatarState(LiveSessionPhase.LIVE_STOPPED, false),
     )
   }
 
   @Test
   fun estimateSpeakDelayMs_clampsWithinReasonableBounds() {
-    assertEquals(1_200L, RishaLiveAssistantLogic.estimateSpeakDelayMs("হ্যালো"))
-    assertEquals(4_500L, RishaLiveAssistantLogic.estimateSpeakDelayMs("অ".repeat(120)))
-    assertEquals(2_600L, RishaLiveAssistantLogic.estimateSpeakDelayMs("ক".repeat(40)))
+    assertEquals(1_200L, ElenaLiveAssistantLogic.estimateSpeakDelayMs("হ্যালো"))
+    assertEquals(4_500L, ElenaLiveAssistantLogic.estimateSpeakDelayMs("অ".repeat(120)))
+    assertEquals(2_600L, ElenaLiveAssistantLogic.estimateSpeakDelayMs("ক".repeat(40)))
   }
 
   @Test
   fun buildFallbackReply_reflectsActiveMood() {
-    val urgent = RishaLiveAssistantLogic.buildFallbackReply("হ্যালো", MoodState.FOCUSED_URGENT)
+    val urgent = ElenaLiveAssistantLogic.buildFallbackReply("হ্যালো", MoodState.FOCUSED_URGENT)
     assertTrue(urgent.contains("সংক্ষেপে"))
 
-    val tired = RishaLiveAssistantLogic.buildFallbackReply("ক্লান্ত লাগছে", MoodState.TIRED_STRESSED)
+    val tired = ElenaLiveAssistantLogic.buildFallbackReply("ক্লান্ত লাগছে", MoodState.TIRED_STRESSED)
     assertTrue(tired.contains("ক্লান্ত লাগছে"))
 
-    val energetic = RishaLiveAssistantLogic.buildFallbackReply("দারুণ", MoodState.ENERGETIC)
+    val energetic = ElenaLiveAssistantLogic.buildFallbackReply("দারুণ", MoodState.ENERGETIC)
     assertTrue(energetic.contains("!"))
 
-    val friendly = RishaLiveAssistantLogic.buildFallbackReply("শুনো", MoodState.FRIENDLY_CLEAR)
+    val friendly = ElenaLiveAssistantLogic.buildFallbackReply("শুনো", MoodState.FRIENDLY_CLEAR)
     assertTrue(friendly.contains("কমান্ড"))
   }
 }

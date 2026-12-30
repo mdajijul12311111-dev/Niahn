@@ -9,7 +9,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.multiagent.overlay.OverlayPermissionHelper
-import com.example.multiagent.step1.RishaAccessibilityService
+import com.example.multiagent.step1.ElenaAccessibilityService
 
 enum class PermissionCategory {
   CORE_VOICE,
@@ -38,7 +38,7 @@ object FeaturePermissionController {
         .getOrDefault(false)
 
     val accessibilityEnabled =
-      runCatching { RishaAccessibilityService.isEnabled(context) }.getOrDefault(false)
+      runCatching { ElenaAccessibilityService.isEnabled(context) }.getOrDefault(false)
 
     val notifGranted =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

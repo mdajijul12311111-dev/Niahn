@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RishaMasterEngineUnitTest {
+class ElenaMasterEngineUnitTest {
 
   @Test
   fun masterActionGuard_blocksRemoteAndKillSwitch() {
@@ -53,24 +53,24 @@ class RishaMasterEngineUnitTest {
 
   @Test
   fun adultContentGuard_blocksSensitiveQueriesAndAllowsSafeQueries() {
-    assertTrue(MasterAdultContentGuard.isBlocked("রিশা nsfw ছবি দেখাও"))
+    assertTrue(MasterAdultContentGuard.isBlocked("এলেনা nsfw ছবি দেখাও"))
     assertTrue(MasterAdultContentGuard.isBlocked("অশ্লীল ভিডিও"))
-    assertFalse(MasterAdultContentGuard.isBlocked("রিশা আবহাওয়া কেমন?"))
+    assertFalse(MasterAdultContentGuard.isBlocked("এলেনা আবহাওয়া কেমন?"))
   }
 
   @Test
-  fun characterRole_detectsRishaAndRihadCorrectly() {
-    assertTrue(CharacterRole.hasWakeName("হেই রিশা গান শোনাও"))
-    assertTrue(CharacterRole.hasWakeName("hey rihad search weather"))
+  fun characterRole_detectsElenaAndEthanCorrectly() {
+    assertTrue(CharacterRole.hasWakeName("হেই এলেনা গান শোনাও"))
+    assertTrue(CharacterRole.hasWakeName("hey ethan search weather"))
     assertFalse(CharacterRole.hasWakeName("আজকের খবর বলো"))
 
     assertEquals(
-      CharacterRole.RIHAD,
-      CharacterRole.detectFromText("রিহাদ, মেসেজ দাও", CharacterRole.RISHA),
+      CharacterRole.ETHAN,
+      CharacterRole.detectFromText("ইথান, মেসেজ দাও", CharacterRole.ELENA),
     )
     assertEquals(
-      CharacterRole.RISHA,
-      CharacterRole.detectFromText("রিশা, কল দাও", CharacterRole.RIHAD),
+      CharacterRole.ELENA,
+      CharacterRole.detectFromText("এলেনা, কল দাও", CharacterRole.ETHAN),
     )
   }
 
@@ -87,8 +87,8 @@ class RishaMasterEngineUnitTest {
       "হ্যালো কেমন আছো",
       ContinuousVoiceForegroundService.extractTypingPayload("টাইপ করো হ্যালো কেমন আছো"),
     )
-    assertNull(ContinuousVoiceForegroundService.extractTypingPayload("রিশা গান শোনাও"))
+    assertNull(ContinuousVoiceForegroundService.extractTypingPayload("এলেনা গান শোনাও"))
     assertEquals("Send", ContinuousVoiceForegroundService.extractClickTarget("Send ক্লিক করো"))
-    assertNull(ContinuousVoiceForegroundService.extractClickTarget("রিশা সময় কতো"))
+    assertNull(ContinuousVoiceForegroundService.extractClickTarget("এলেনা সময় কতো"))
   }
 }

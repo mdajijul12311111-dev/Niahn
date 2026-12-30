@@ -61,7 +61,7 @@ enum class AiProviderOption(
 
 class SecureKeyRepository(context: Context) {
   private val prefs =
-    context.applicationContext.getSharedPreferences("risha_secure_prefs", Context.MODE_PRIVATE)
+    context.applicationContext.getSharedPreferences("elena_secure_prefs", Context.MODE_PRIVATE)
 
   fun saveActiveProvider(provider: AiProviderOption) {
     prefs.edit().putString("active_provider", provider.name).apply()

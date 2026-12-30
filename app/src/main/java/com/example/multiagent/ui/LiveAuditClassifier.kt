@@ -61,6 +61,7 @@ object LiveAuditClassifier {
     listOf(
       "[block]",
       "[guard]",
+      "[loop_guard]",
       "[msg_off]",
       "[18+]",
       "ব্লক",
@@ -72,6 +73,9 @@ object LiveAuditClassifier {
       "পারমিশন নেই",
       "অনুমতি নেই",
       "বন্ধ আছে",
+      "manual override প্রয়োজন",
+      "manual override প্রয়োজন",
+      "অবিরাম কমান্ড লুপ",
     )
   private val CONFIRM_KEYWORDS =
     listOf(
@@ -83,7 +87,15 @@ object LiveAuditClassifier {
       "awaiting",
     )
   private val ALLOWED_KEYWORDS =
-    listOf("[approved]", "যাচাই সফল", "সংরক্ষিত হয়েছে", "আপডেট হয়েছে", "ডায়াল খুলে", "অনুমোদিত")
+    listOf(
+      "[approved]",
+      "[loop_override]",
+      "যাচাই সফল",
+      "সংরক্ষিত হয়েছে",
+      "আপডেট হয়েছে",
+      "ডায়াল খুলে",
+      "অনুমোদিত",
+    )
   private val HIGH_RISK_ACTION_KEYWORDS =
     listOf(
       "[call]",
@@ -91,6 +103,8 @@ object LiveAuditClassifier {
       "[security]",
       "[call_guard]",
       "[safety]",
+      "[loop_guard]",
+      "[loop_override]",
       "outbound call",
       "sms",
       "কল ডায়াল",
@@ -104,6 +118,7 @@ object LiveAuditClassifier {
       "security settings",
       "ইমেইল ড্রাফট",
       "key rotation",
+      "manual override",
     )
   private val MEDIUM_RISK_ACTION_KEYWORDS =
     listOf(
@@ -151,6 +166,8 @@ object LiveAuditClassifier {
     val category =
       when {
         isKill -> "Kill Switch"
+        lower.contains("[loop_guard]") || lower.contains("অবিরাম কমান্ড লুপ") -> "Loop Guard"
+        lower.contains("[loop_override]") -> "Loop Override"
         lower.contains("key rotation") || lower.contains("রোটেট") -> "Key Rotation"
         isVoiceLock -> "Voice Lock"
         lower.contains("কল") || lower.contains("[call") -> "Call"

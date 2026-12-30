@@ -30,7 +30,7 @@ data class ArchitectureLayer(
   val notesBn: String,
 )
 
-object RishaArchitectureSpec {
+object ElenaArchitectureSpec {
   val layers =
     listOf(
       ArchitectureLayer(
@@ -91,9 +91,9 @@ object RishaArchitectureSpec {
 }
 
 @Composable
-fun RishaArchitectureCard(
+fun ElenaArchitectureCard(
   modifier: Modifier = Modifier,
-  layers: List<ArchitectureLayer> = RishaArchitectureSpec.layers,
+  layers: List<ArchitectureLayer> = ElenaArchitectureSpec.layers,
 ) {
   Card(
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -112,7 +112,7 @@ fun RishaArchitectureCard(
         color = MaterialTheme.colorScheme.onSurface,
       )
 
-      RishaArchitectureSpec.threeLayerBlueprint.forEach { tier ->
+      ElenaArchitectureSpec.threeLayerBlueprint.forEach { tier ->
         val tierColor =
           when (tier.status) {
             LayerStatus.IMPLEMENTED_ON_ANDROID -> MaterialTheme.colorScheme.tertiary

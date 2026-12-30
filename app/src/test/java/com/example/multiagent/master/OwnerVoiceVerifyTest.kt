@@ -15,13 +15,13 @@ class OwnerVoiceVerifyTest {
 
   @Test
   fun characterRole_detectsElenaAndEthanAndSetsGender() {
-    val ethan = CharacterRole.detectFromText("Ethan, call Rahim", CharacterRole.RISHA)
-    assertEquals(CharacterRole.RIHAD, ethan)
+    val ethan = CharacterRole.detectFromText("Ethan, call Rahim", CharacterRole.ELENA)
+    assertEquals(CharacterRole.ETHAN, ethan)
     assertEquals("Ethan", ethan.banglaName)
     assertFalse(ethan.isFemale)
 
-    val elena = CharacterRole.detectFromText("এলেনা, গান চালাও", CharacterRole.RIHAD)
-    assertEquals(CharacterRole.RISHA, elena)
+    val elena = CharacterRole.detectFromText("এলেনা, গান চালাও", CharacterRole.ETHAN)
+    assertEquals(CharacterRole.ELENA, elena)
     assertEquals("Elena", elena.banglaName)
     assertTrue(elena.isFemale)
 

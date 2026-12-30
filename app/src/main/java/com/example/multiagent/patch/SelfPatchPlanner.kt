@@ -14,8 +14,8 @@ data class PatchProposal(
 )
 
 class SelfPatchPlanner {
-  private val elenaTerms = listOf("এলেনা", "elena", "রিসা", "রিশা", "risha")
-  private val ethanTerms = listOf("ইথান", "ethan", "রিহাদ", "rihad")
+  private val elenaTerms = listOf("এলেনা", "elena")
+  private val ethanTerms = listOf("ইথান", "ethan")
 
   fun planFromCommand(commandText: String, commandId: String): PatchProposal {
     val trimmed = commandText.trim()

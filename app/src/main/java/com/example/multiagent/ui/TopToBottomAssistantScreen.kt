@@ -54,7 +54,7 @@ data class ShortActionEntry(
 
 @Composable
 fun TopToBottomAssistantScreen(
-  appTitle: String = "Risha & Rihad",
+  appTitle: String = "Elena & Ethan",
   modeBadge: ScreenModeBadge,
   characterLabel: String,
   characterActivityText: String,

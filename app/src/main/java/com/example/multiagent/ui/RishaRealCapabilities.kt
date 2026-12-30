@@ -24,7 +24,7 @@ data class CapabilityItem(
   val detailBn: String,
 )
 
-object RishaRealCapabilities {
+object ElenaRealCapabilities {
   val items =
     listOf(
       CapabilityItem(
@@ -52,9 +52,9 @@ object RishaRealCapabilities {
 }
 
 @Composable
-fun RishaRealCapabilitiesCard(
+fun ElenaRealCapabilitiesCard(
   modifier: Modifier = Modifier,
-  items: List<CapabilityItem> = RishaRealCapabilities.items,
+  items: List<CapabilityItem> = ElenaRealCapabilities.items,
 ) {
   Card(
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

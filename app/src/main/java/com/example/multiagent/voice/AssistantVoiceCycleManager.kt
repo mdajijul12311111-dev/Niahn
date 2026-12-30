@@ -114,7 +114,7 @@ class AssistantVoiceCycleManager(
       val result = geminiEngine.askGeminiForVoice(userVoiceText = userPrompt, roleName = roleName)
       result
         .onSuccess { reply ->
-          val isFemale = !roleName.contains("Ethan") && !roleName.contains("rihad", ignoreCase = true)
+          val isFemale = !roleName.contains("Ethan", ignoreCase = true)
           captureManager.markReadyIdle("সম্পন্ন")
           publish(currentUi.copy(isThinking = false, isSpeaking = reply.isNotBlank(), replyText = reply))
           geminiEngine.speakGeminiReply(reply, isFemaleVoice = isFemale)

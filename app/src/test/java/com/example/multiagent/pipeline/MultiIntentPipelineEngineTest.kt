@@ -1,6 +1,6 @@
 package com.example.multiagent.pipeline
 
-import com.example.multiagent.emotion.RisaEmotion
+import com.example.multiagent.emotion.ElenaEmotion
 import com.example.multiagent.messaging.MessagePlatform
 import com.example.multiagent.step1.SystemUtilityRequest
 import org.junit.Assert.assertEquals
@@ -13,10 +13,10 @@ class MultiIntentPipelineEngineTest {
   @Test
   fun compoundMoodMusicAndMessageCommandRunsFullSevenStepPlan() {
     val input =
-      "Risa, আমার মনটা ভালো নেই, ইউটিউবে একটা মন ভালো করার মতো গান চালিয়ে দাও আর আম্মুকে মেসেজ দাও যে আমি বাসায় আছি।"
+      "Elena, আমার মনটা ভালো নেই, ইউটিউবে একটা মন ভালো করার মতো গান চালিয়ে দাও আর আম্মুকে মেসেজ দাও যে আমি বাসায় আছি।"
     val plan = MultiIntentPipelineEngine.buildActionPlan(context = null, rawText = input)
 
-    assertEquals(RisaEmotion.EMPATHY, plan.emotion)
+    assertEquals(ElenaEmotion.EMPATHY, plan.emotion)
     assertTrue(plan.hasAnyToolAction)
     assertTrue(plan.utilityRequests.any { it is SystemUtilityRequest.Search && it.onYoutube })
 

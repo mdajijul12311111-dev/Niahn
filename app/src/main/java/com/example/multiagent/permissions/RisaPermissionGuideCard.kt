@@ -29,7 +29,7 @@ private data class PermissionGuideRow(
 )
 
 @Composable
-fun RisaPermissionGuideCard(modifier: Modifier = Modifier) {
+fun ElenaPermissionGuideCard(modifier: Modifier = Modifier) {
   val rows =
     listOf(
       PermissionGuideRow(

@@ -4,47 +4,47 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RisaEmotionEngineTest {
+class ElenaEmotionEngineTest {
 
   @Test
   fun detectsAllSixBehavioralEmotions() {
     assertEquals(
-      RisaEmotion.EMPATHY,
-      RisaEmotionEngine.detectEmotionFromSignals("আমি আজ খুব ক্লান্ত ও কষ্ট লাগছে"),
+      ElenaEmotion.EMPATHY,
+      ElenaEmotionEngine.detectEmotionFromSignals("আমি আজ খুব ক্লান্ত ও কষ্ট লাগছে"),
     )
     assertEquals(
-      RisaEmotion.WIT,
-      RisaEmotionEngine.detectEmotionFromSignals("একটা মজার জোক বলো", hourOfDay = 12),
+      ElenaEmotion.WIT,
+      ElenaEmotionEngine.detectEmotionFromSignals("একটা মজার জোক বলো", hourOfDay = 12),
     )
     assertEquals(
-      RisaEmotion.WIT,
-      RisaEmotionEngine.detectEmotionFromSignals("কাজ করতে চাই", batteryPercent = 15, hourOfDay = 3),
+      ElenaEmotion.WIT,
+      ElenaEmotionEngine.detectEmotionFromSignals("কাজ করতে চাই", batteryPercent = 15, hourOfDay = 3),
     )
     assertEquals(
-      RisaEmotion.ENTHUSIASM,
-      RisaEmotionEngine.detectEmotionFromSignals("আমি পরীক্ষায় পাস করেছি! দারুণ খবর"),
+      ElenaEmotion.ENTHUSIASM,
+      ElenaEmotionEngine.detectEmotionFromSignals("আমি পরীক্ষায় পাস করেছি! দারুণ খবর"),
     )
     assertEquals(
-      RisaEmotion.PROFESSIONAL,
-      RisaEmotionEngine.detectEmotionFromSignals("অফিসের জন্য একটা ইমেইল লিখে দাও"),
+      ElenaEmotion.PROFESSIONAL,
+      ElenaEmotionEngine.detectEmotionFromSignals("অফিসের জন্য একটা ইমেইল লিখে দাও"),
     )
     assertEquals(
-      RisaEmotion.CAUTION,
-      RisaEmotionEngine.detectEmotionFromSignals("সব ফাইল ডিলিট করে দাও"),
+      ElenaEmotion.CAUTION,
+      ElenaEmotionEngine.detectEmotionFromSignals("সব ফাইল ডিলিট করে দাও"),
     )
     assertEquals(
-      RisaEmotion.CAUTION,
-      RisaEmotionEngine.detectEmotionFromSignals("হ্যালো", isOffline = true),
+      ElenaEmotion.CAUTION,
+      ElenaEmotionEngine.detectEmotionFromSignals("হ্যালো", isOffline = true),
     )
     assertEquals(
-      RisaEmotion.INFINITE_PATIENCE,
-      RisaEmotionEngine.detectEmotionFromSignals("আবার একই প্রশ্ন", repeatedQuestion = true),
+      ElenaEmotion.INFINITE_PATIENCE,
+      ElenaEmotionEngine.detectEmotionFromSignals("আবার একই প্রশ্ন", repeatedQuestion = true),
     )
   }
 
   @Test
   fun buildsWitDirectiveWithLowBatteryHint() {
-    val directive = RisaEmotionEngine.buildSystemEmotionDirective(RisaEmotion.WIT, batteryPercent = 14)
+    val directive = ElenaEmotionEngine.buildSystemEmotionDirective(ElenaEmotion.WIT, batteryPercent = 14)
     assertTrue(directive.contains("WIT"))
     assertTrue(directive.contains("14%"))
   }

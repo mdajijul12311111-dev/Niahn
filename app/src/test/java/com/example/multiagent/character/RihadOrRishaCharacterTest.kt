@@ -7,48 +7,48 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RihadOrRishaCharacterTest {
+class ElenaEthanCharacterTest {
 
   @Test
   fun identityMapsFromGenderCorrectly() {
-    assertEquals(CharacterIdentity.RISHA, CharacterIdentity.fromGender(VoiceGender.FEMALE))
-    assertEquals(CharacterIdentity.RIHAD, CharacterIdentity.fromGender(VoiceGender.MALE))
-    assertEquals("Elena", CharacterIdentity.RISHA.banglaName)
-    assertEquals("Elena", CharacterIdentity.RISHA.englishName)
-    assertEquals("Ethan", CharacterIdentity.RIHAD.banglaName)
-    assertEquals("Ethan", CharacterIdentity.RIHAD.englishName)
+    assertEquals(CharacterIdentity.ELENA, CharacterIdentity.fromGender(VoiceGender.FEMALE))
+    assertEquals(CharacterIdentity.ETHAN, CharacterIdentity.fromGender(VoiceGender.MALE))
+    assertEquals("Elena", CharacterIdentity.ELENA.banglaName)
+    assertEquals("Elena", CharacterIdentity.ELENA.englishName)
+    assertEquals("Ethan", CharacterIdentity.ETHAN.banglaName)
+    assertEquals("Ethan", CharacterIdentity.ETHAN.englishName)
   }
 
   @Test
-  fun wakeMatcherDetectsAndStripsRishaAndRihad() {
+  fun wakeMatcherDetectsAndStripsElenaAndEthan() {
     assertEquals(
-      CharacterIdentity.RIHAD,
-      RihadRishaWakeMatcher.detectCalledIdentity("Ethan, ইউটিউব খোলো"),
+      CharacterIdentity.ETHAN,
+      ElenaEthanWakeMatcher.detectCalledIdentity("Ethan, ইউটিউব খোলো"),
     )
     assertEquals(
       "ইউটিউব খোলো",
-      RihadRishaWakeMatcher.stripCharacterName("Ethan, ইউটিউব খোলো"),
+      ElenaEthanWakeMatcher.stripCharacterName("Ethan, ইউটিউব খোলো"),
     )
     assertEquals(
-      CharacterIdentity.RIHAD,
-      RihadRishaWakeMatcher.detectCalledIdentity("রিহাদ, ইউটিউব খোলো"),
+      CharacterIdentity.ETHAN,
+      ElenaEthanWakeMatcher.detectCalledIdentity("ইথান, ইউটিউব খোলো"),
     )
 
     assertEquals(
-      CharacterIdentity.RISHA,
-      RihadRishaWakeMatcher.detectCalledIdentity("Hey Elena, open settings"),
+      CharacterIdentity.ELENA,
+      ElenaEthanWakeMatcher.detectCalledIdentity("Hey Elena, open settings"),
     )
     assertEquals(
       "open settings",
-      RihadRishaWakeMatcher.stripCharacterName("Hey Elena, open settings"),
+      ElenaEthanWakeMatcher.stripCharacterName("Hey Elena, open settings"),
     )
 
-    assertTrue(RihadRishaWakeMatcher.isCallingEither("এলেনাকে ডাকো"))
-    assertEquals("ডাকো", RihadRishaWakeMatcher.stripCharacterName("এলেনাকে ডাকো"))
-    assertTrue(RihadRishaWakeMatcher.isCallingEither("রিশাকে ডাকো"))
-    assertEquals("ডাকো", RihadRishaWakeMatcher.stripCharacterName("রিশাকে ডাকো"))
-    assertFalse(RihadRishaWakeMatcher.isCallingEither("কেমন আছো"))
-    assertNull(RihadRishaWakeMatcher.detectCalledIdentity("   "))
+    assertTrue(ElenaEthanWakeMatcher.isCallingEither("এলেনাকে ডাকো"))
+    assertEquals("ডাকো", ElenaEthanWakeMatcher.stripCharacterName("এলেনাকে ডাকো"))
+    assertTrue(ElenaEthanWakeMatcher.isCallingEither("ইথানকে ডাকো"))
+    assertEquals("ডাকো", ElenaEthanWakeMatcher.stripCharacterName("ইথানকে ডাকো"))
+    assertFalse(ElenaEthanWakeMatcher.isCallingEither("কেমন আছো"))
+    assertNull(ElenaEthanWakeMatcher.detectCalledIdentity("   "))
   }
 
   @Test

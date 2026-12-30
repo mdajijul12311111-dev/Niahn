@@ -121,7 +121,7 @@ object OutsideActionHub {
 class DualOutsideControlService : Service() {
 
   companion object {
-    const val CHANNEL_ID = "risha_dual_outside_channel"
+    const val CHANNEL_ID = "elena_dual_outside_channel"
     const val NOTIFICATION_ID = 5001
 
     const val ACTION_START = "com.example.multiagent.outside.DUAL_START"
@@ -297,7 +297,7 @@ class DualOutsideControlService : Service() {
       )
 
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("Risha & Rihad")
+      .setContentTitle("Elena & Ethan")
       .setContentText(statusLine)
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentIntent(contentPi)

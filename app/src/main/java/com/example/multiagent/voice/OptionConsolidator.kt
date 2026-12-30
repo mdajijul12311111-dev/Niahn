@@ -35,16 +35,11 @@ object OptionConsolidator {
       "scan" to CanonicalOption.SCAN_DEVICE,
       "audit" to CanonicalOption.SCAN_DEVICE,
       "স্ক্যান" to CanonicalOption.SCAN_DEVICE,
-      // Personas (Elena & Ethan + legacy aliases)
+      // Personas (Elena & Ethan)
       "elena" to CanonicalOption.PERSONA_ELENA,
       "এলেনা" to CanonicalOption.PERSONA_ELENA,
-      "risha" to CanonicalOption.PERSONA_ELENA,
-      "রিসা" to CanonicalOption.PERSONA_ELENA,
-      "রিশা" to CanonicalOption.PERSONA_ELENA,
       "ethan" to CanonicalOption.PERSONA_ETHAN,
       "ইথান" to CanonicalOption.PERSONA_ETHAN,
-      "rihad" to CanonicalOption.PERSONA_ETHAN,
-      "রিহাদ" to CanonicalOption.PERSONA_ETHAN,
     )
 
   fun resolve(rawKey: String): CanonicalOption? {

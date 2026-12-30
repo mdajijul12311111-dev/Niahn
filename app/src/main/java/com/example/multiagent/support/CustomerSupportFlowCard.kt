@@ -50,7 +50,7 @@ data class SupportOrderDraft(
  * Local Play-safe Customer Support Knowledge Base & 5-step Order Flow helper.
  */
 object CustomerSupportManager {
-  private const val PREFS_NAME = "risa_support_kb"
+  private const val PREFS_NAME = "elena_support_kb"
   private const val KEY_KB_TEXT = "kb_text"
   private const val KEY_ORDERS = "saved_orders"
   private const val ORDER_DELIMITER = "\u001E"

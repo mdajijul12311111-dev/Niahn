@@ -248,7 +248,7 @@ class OutsideVoiceService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("Risha & Rihad")
+      .setContentTitle("Elena & Ethan")
       .setContentText(text)
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentIntent(openPi)
@@ -263,7 +263,7 @@ class OutsideVoiceService : Service() {
       val ch =
         NotificationChannel(
           CHANNEL_ID,
-          "Risha Outside Control",
+          "Elena Outside Control",
           NotificationManager.IMPORTANCE_LOW,
         )
       getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)

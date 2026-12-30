@@ -13,7 +13,7 @@ object SystemControlActions {
     context: Context,
     hour: Int,
     minute: Int,
-    message: String = "Risha & Rihad Alarm",
+    message: String = "Elena & Ethan Alarm",
   ): String {
     val safeHour = hour.coerceIn(0, 23)
     val safeMinute = minute.coerceIn(0, 59)
@@ -33,7 +33,7 @@ object SystemControlActions {
   }
 
   // ২. টাইমার সেট করা (যেমন: "১০ মিনিটের টাইমার দাও")
-  fun setTimer(context: Context, seconds: Int, message: String = "Risha Timer"): String {
+  fun setTimer(context: Context, seconds: Int, message: String = "Elena Timer"): String {
     val safeSeconds = seconds.coerceAtLeast(1)
     val intent =
       Intent(AlarmClock.ACTION_SET_TIMER).apply {

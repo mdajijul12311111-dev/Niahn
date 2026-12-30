@@ -21,7 +21,7 @@ class AssistantVoiceCycleManagerTest {
 
   @Test
   fun assistantTurnUi_stateTransitionsForTurnLifecycle() {
-    val listening = AssistantTurnUi(isListening = true, heardText = "রিশা ইউটিউব খোলো")
+    val listening = AssistantTurnUi(isListening = true, heardText = "এলেনা ইউটিউব খোলো")
     assertTrue(listening.isListening)
     assertFalse(listening.isThinking)
 

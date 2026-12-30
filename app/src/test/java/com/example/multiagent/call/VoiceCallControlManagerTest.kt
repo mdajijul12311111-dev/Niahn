@@ -9,16 +9,16 @@ import org.junit.Test
 class VoiceCallControlManagerTest {
 
   @Test
-  fun parseOutboundBanglaCallWithRisaWake() {
-    val req = VoiceCallControlManager.parseCallCommand("Risa, আম্মুকে কল দাও")
+  fun parseOutboundBanglaCallWithElenaWake() {
+    val req = VoiceCallControlManager.parseCallCommand("Elena, আম্মুকে কল দাও")
     assertNotNull(req)
     assertEquals(CallIntentType.OUTBOUND_DIAL, req?.type)
     assertEquals("আম্মু", req?.rawTarget)
   }
 
   @Test
-  fun parseOutboundEnglishCallWithRishadAndSpeaker() {
-    val req = VoiceCallControlManager.parseCallCommand("Rishad, Call Rahim on speaker")
+  fun parseOutboundEnglishCallWithEthanAndSpeaker() {
+    val req = VoiceCallControlManager.parseCallCommand("Ethan, Call Rahim on speaker")
     assertNotNull(req)
     assertEquals(CallIntentType.OUTBOUND_DIAL, req?.type)
     assertTrue(req?.rawTarget?.contains("Rahim") == true)

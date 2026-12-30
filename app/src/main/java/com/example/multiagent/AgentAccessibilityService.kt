@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.multiagent.guard.CommandLoopGuardrailEngine
+import com.example.multiagent.guard.LoopGuardrailDecision
 import java.lang.ref.WeakReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -99,6 +101,16 @@ class AgentAccessibilityService : AccessibilityService() {
         severity = AuditSeverity.CRITICAL,
       )
       return SafeActionResult.Executed(action, succeeded = true)
+    }
+
+    val loopDecision =
+      CommandLoopGuardrailEngine.shared.evaluateAndRecord(
+        rawCommand = "a11y_${action.commandKeyword}",
+        category = "A11Y",
+        source = "AccessibilityService",
+      )
+    if (loopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
+      return SafeActionResult.Denied(loopDecision.incident.reasonBn)
     }
 
     val globalActionCode =

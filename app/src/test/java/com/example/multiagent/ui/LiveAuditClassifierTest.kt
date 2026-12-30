@@ -72,4 +72,23 @@ class LiveAuditClassifierTest {
     assertEquals(3, LiveAuditClassifier.filter(entries, AuditConsoleFilter.GATE_EVENTS).size)
     assertTrue(LiveAuditClassifier.filter(entries, AuditConsoleFilter.ALL).size == 4)
   }
+
+  @Test
+  fun classify_detectsLoopGuardLockAndManualOverride() {
+    val loopLocked =
+      LiveAuditClassifier.classify(
+        "[LOOP_GUARD] CONSECUTIVE_REPEAT detected — অবিরাম কমান্ড লুপ থামাতে Manual Override প্রয়োজন।"
+      )
+    assertEquals(AuditRiskLevel.HIGH_RISK, loopLocked.riskLevel)
+    assertEquals(SecurityGateStatus.BLOCKED, loopLocked.gateStatus)
+    assertEquals("Loop Guard", loopLocked.categoryLabel)
+
+    val loopOverridden =
+      LiveAuditClassifier.classify(
+        "[LOOP_OVERRIDE] Manual Override applied for CONSECUTIVE_REPEAT"
+      )
+    assertEquals(AuditRiskLevel.HIGH_RISK, loopOverridden.riskLevel)
+    assertEquals(SecurityGateStatus.ALLOWED, loopOverridden.gateStatus)
+    assertEquals("Loop Override", loopOverridden.categoryLabel)
+  }
 }

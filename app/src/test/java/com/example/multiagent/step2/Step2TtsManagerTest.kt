@@ -24,7 +24,7 @@ class Step2TtsManagerTest {
     )
     assertEquals(
       MoodState.FRIENDLY_CLEAR,
-      manager.inferMood("হ্যালো রিশা", MoodState.ENERGETIC, locked = false),
+      manager.inferMood("হ্যালো এলেনা", MoodState.ENERGETIC, locked = false),
     )
     assertEquals(
       MoodState.TIRED_STRESSED,

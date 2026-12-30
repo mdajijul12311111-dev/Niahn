@@ -4,11 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RishaRealCapabilitiesTest {
+class ElenaRealCapabilitiesTest {
 
   @Test
   fun realCapabilities_containsFourClearNonBlankItems() {
-    val items = RishaRealCapabilities.items
+    val items = ElenaRealCapabilities.items
     assertEquals(4, items.size)
     assertTrue(items.all { it.titleBn.isNotBlank() && it.statusBn.isNotBlank() && it.detailBn.isNotBlank() })
     assertTrue(items.any { it.statusBn.contains("Confirm") })

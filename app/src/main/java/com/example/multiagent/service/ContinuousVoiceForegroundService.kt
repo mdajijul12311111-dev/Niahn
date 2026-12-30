@@ -27,6 +27,8 @@ import com.example.multiagent.MainActivity
 import com.example.multiagent.control.CommandExecutionResult
 import com.example.multiagent.control.LoopAndKillGuard
 import com.example.multiagent.control.VoiceCommandController
+import com.example.multiagent.guard.CommandLoopGuardrailEngine
+import com.example.multiagent.guard.LoopGuardrailDecision
 import com.example.multiagent.master.MasterAdultContentGuard
 import com.example.multiagent.outside.OutsideControlBus
 import java.util.Locale
@@ -40,7 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class ContinuousVoiceForegroundService : Service() {
 
   companion object {
-    const val CHANNEL_ID = "risha_continuous_voice_channel"
+    const val CHANNEL_ID = "elena_continuous_voice_channel"
     const val NOTIFICATION_ID = 1042
     const val ACTION_START = "com.example.multiagent.action.START_CONTINUOUS_VOICE"
     const val ACTION_STOP = "com.example.multiagent.action.STOP_CONTINUOUS_VOICE"
@@ -223,6 +225,15 @@ class ContinuousVoiceForegroundService : Service() {
 
   private fun routeOutsideCommand(command: String) {
     if (MasterAdultContentGuard.isBlocked(command)) return
+    val loopDecision =
+      CommandLoopGuardrailEngine.shared.evaluateAndRecord(
+        rawCommand = command,
+        category = "BG_VOICE",
+        source = "ContinuousVoiceService",
+      )
+    if (loopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
+      return
+    }
     _recognizedCommands.tryEmit(command)
 
     val result = voiceCommandController.parseAndRoute(command)
@@ -254,7 +265,7 @@ class ContinuousVoiceForegroundService : Service() {
       val channel =
         NotificationChannel(
           CHANNEL_ID,
-          "Risha Continuous Voice",
+          "Elena Continuous Voice",
           NotificationManager.IMPORTANCE_LOW,
         )
       manager?.createNotificationChannel(channel)
@@ -277,7 +288,7 @@ class ContinuousVoiceForegroundService : Service() {
       )
 
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("Risha & Rihad Hands-Free")
+      .setContentTitle("Elena & Ethan Hands-Free")
       .setContentText(content)
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setContentIntent(pendingIntent)

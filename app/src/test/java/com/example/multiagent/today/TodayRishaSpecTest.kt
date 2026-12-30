@@ -4,11 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TodayRishaSpecTest {
+class TodayElenaSpecTest {
 
   @Test
   fun todaySpec_containsFiveFeaturesAcrossAllModes() {
-    val features = TodayRishaSpec.features
+    val features = TodayElenaSpec.features
     assertEquals(5, features.size)
     assertTrue(
       features.all { it.titleBn.isNotBlank() && it.groupBn.isNotBlank() && it.noteBn.isNotBlank() }
