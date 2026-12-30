@@ -13,7 +13,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,8 +27,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          api-level: 36
-          build-tools: "36.0.0"
+          packages: "platform-tools"
+
+      - name: Install Android SDK 36.1 & Build Tools
+        run: sdkmanager "platforms;android-36.1" "build-tools;36.0.0"
 
       - name: Verify Gradle & Environment
         shell: bash
@@ -42,9 +43,7 @@ jobs:
           ls -la "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platforms" "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools"
 
       - name: Build Debug APK
-        env:
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Dorg.gradle.workers.max=2"
-        run: ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+        run: ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace --warning-mode=summary "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=2
 
       - name: Upload Debug APK
         if: success()
