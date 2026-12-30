@@ -3,6 +3,7 @@ package com.example.multiagent.firebase
 import android.content.Context
 import com.example.R
 import com.example.multiagent.voice.EncryptedVerificationEnvelope
+import com.example.multiagent.voice.RealisticVoiceProtocol
 import com.example.multiagent.voice.VoiceBiometricLinker
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -158,7 +159,7 @@ class UserCloudRepository(
     val clampedHigh = settings.highTrustThreshold.coerceIn((clampedMedium + 0.05).coerceAtLeast(0.70), 0.98)
     val cleanProxy =
       settings.ttsProxyUrl.trim().take(500).let {
-        if (it.startsWith("https://")) it else ""
+        if (it.startsWith("https://") && RealisticVoiceProtocol.isValidHttpsEndpoint(it)) it else ""
       }
 
     return mutableMapOf(
@@ -180,10 +181,10 @@ class UserCloudRepository(
         },
       "darkTheme" to settings.darkTheme,
       "languageTag" to settings.languageTag.trim().ifBlank { "bn-BD" }.take(16),
-      "displayName" to settings.displayName?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-      "birthday" to settings.birthday?.trim()?.takeIf { it.isNotEmpty() }?.take(40),
-      "favoriteFood" to settings.favoriteFood?.trim()?.takeIf { it.isNotEmpty() }?.take(80),
-      "memoryNote" to settings.memoryNote?.trim()?.takeIf { it.isNotEmpty() }?.take(400),
+      "displayName" to settings.displayName?.trim()?.take(80).orEmpty(),
+      "birthday" to settings.birthday?.trim()?.take(40).orEmpty(),
+      "favoriteFood" to settings.favoriteFood?.trim()?.take(80).orEmpty(),
+      "memoryNote" to settings.memoryNote?.trim()?.take(400).orEmpty(),
       "updatedAt" to FieldValue.serverTimestamp(),
     )
   }

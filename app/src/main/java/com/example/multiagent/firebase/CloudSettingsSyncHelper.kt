@@ -1,6 +1,7 @@
 package com.example.multiagent.firebase
 
 import com.example.multiagent.settings.AppPreferences
+import com.example.multiagent.voice.RealisticVoiceProtocol
 import com.example.multiagent.voice.VoiceLockTtlOption
 
 /**
@@ -65,7 +66,9 @@ object CloudSettingsSyncHelper {
     val ambienceMode = doc.ambienceMode.trim().ifBlank { "OFF" }.take(32)
     val assistantMode = doc.assistantMode.trim().ifBlank { "COMMAND_ONLY" }.take(32)
     val ttsProxyUrl =
-      doc.ttsProxyUrl.trim().take(500).let { if (it.startsWith("https://")) it else "" }
+      doc.ttsProxyUrl.trim().take(500).let {
+        if (it.startsWith("https://") && RealisticVoiceProtocol.isValidHttpsEndpoint(it)) it else ""
+      }
     val commandTimeout = doc.commandTimeoutSec.toInt().coerceIn(3, 30)
     val hangoutTimeout = doc.hangoutTimeoutSec.toInt().coerceIn(30, 600)
     val liveCallTimeout = doc.liveCallTimeoutSec.toInt().coerceIn(60, 1800)

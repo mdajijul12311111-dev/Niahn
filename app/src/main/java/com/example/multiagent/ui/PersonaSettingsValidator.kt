@@ -31,8 +31,8 @@ object PersonaSettingsValidator {
     if (trimmed.any { it.isWhitespace() }) {
       return "URL-এ ফাঁকা স্পেস রাখা যাবে না।"
     }
-    if (!trimmed.startsWith("https://", ignoreCase = true)) {
-      return "শুধু বৈধ https:// URL ব্যবহার করুন (http:// অনুমোদিত নয়)।"
+    if (!trimmed.startsWith("https://")) {
+      return "শুধু বৈধ https:// URL ব্যবহার করুন (http:// বা বড় হাতের স্কিম অনুমোদিত নয়)।"
     }
     if (!RealisticVoiceProtocol.isValidHttpsEndpoint(trimmed)) {
       return "সঠিক HTTPS ডোমেইন দিন (যেমন: https://api.example.com/speak)।"

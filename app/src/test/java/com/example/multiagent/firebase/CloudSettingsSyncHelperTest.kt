@@ -55,6 +55,9 @@ class CloudSettingsSyncHelperTest {
     assertTrue(clean.highTrustThreshold - clean.mediumTrustThreshold >= 0.049f)
     assertEquals(15, clean.voiceLockTtlMinutes)
     assertEquals("bn-BD", clean.languageTag)
+    assertEquals("", CloudSettingsSyncHelper.sanitizeRemoteDoc(doc.copy(ttsProxyUrl = "https://")).ttsProxyUrl)
+    assertEquals("", CloudSettingsSyncHelper.sanitizeRemoteDoc(doc.copy(ttsProxyUrl = "HTTPS://api.example.com/tts")).ttsProxyUrl)
+    assertEquals("https://api.example.com/tts", CloudSettingsSyncHelper.sanitizeRemoteDoc(doc.copy(ttsProxyUrl = "https://api.example.com/tts")).ttsProxyUrl)
   }
 
   @Test
