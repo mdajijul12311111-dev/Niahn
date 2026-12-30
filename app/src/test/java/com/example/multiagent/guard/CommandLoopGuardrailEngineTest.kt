@@ -157,4 +157,24 @@ class CommandLoopGuardrailEngineTest {
       (third as LoopGuardrailDecision.BlockedRequiresOverride).incident.pattern,
     )
   }
+
+  @Test
+  fun spacedSameCommand_resetsQuickReentryCounter() {
+    var now = 1_000L
+    val engine =
+      CommandLoopGuardrailEngine(
+        clockMs = { now },
+        maxConsecutiveIdentical = 10,
+        minFeedbackIntervalMs = 350L,
+        maxQuickReentries = 2,
+      )
+
+    assertTrue(engine.evaluateAndRecord("hello elena") is LoopGuardrailDecision.Allowed)
+    now += 100L
+    assertTrue(engine.evaluateAndRecord("hello elena") is LoopGuardrailDecision.Allowed)
+    now += 1_000L
+    assertTrue(engine.evaluateAndRecord("hello elena") is LoopGuardrailDecision.Allowed)
+    now += 100L
+    assertTrue(engine.evaluateAndRecord("hello elena") is LoopGuardrailDecision.Allowed)
+  }
 }

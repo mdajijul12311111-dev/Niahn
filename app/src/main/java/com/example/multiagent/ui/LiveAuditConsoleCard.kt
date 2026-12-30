@@ -177,7 +177,7 @@ fun LiveAuditConsoleCard(
           Box {
             IconButton(
               onClick = { showExportMenu = true },
-              enabled = visibleEntries.isNotEmpty(),
+              enabled = visibleEntries.isNotEmpty() || roomEntities.isNotEmpty(),
               modifier = Modifier.testTag("audit_export_menu_button"),
             ) {
               Icon(
@@ -191,30 +191,32 @@ fun LiveAuditConsoleCard(
               expanded = showExportMenu,
               onDismissRequest = { showExportMenu = false },
             ) {
-              DropdownMenuItem(
-                text = { Text("Export JSON (Share)") },
-                onClick = {
-                  showExportMenu = false
-                  shareExport(
-                    "application/json",
-                    "MultiAgent Audit Log (JSON)",
-                    AuditExportFormatter.toJson(visibleEntries),
-                  )
-                },
-                modifier = Modifier.testTag("audit_export_json_item"),
-              )
-              DropdownMenuItem(
-                text = { Text("Export CSV (Share)") },
-                onClick = {
-                  showExportMenu = false
-                  shareExport(
-                    "text/csv",
-                    "MultiAgent Audit Log (CSV)",
-                    AuditExportFormatter.toCsv(visibleEntries),
-                  )
-                },
-                modifier = Modifier.testTag("audit_export_csv_item"),
-              )
+              if (visibleEntries.isNotEmpty()) {
+                DropdownMenuItem(
+                  text = { Text("Export JSON (Share)") },
+                  onClick = {
+                    showExportMenu = false
+                    shareExport(
+                      "application/json",
+                      "MultiAgent Audit Log (JSON)",
+                      AuditExportFormatter.toJson(visibleEntries),
+                    )
+                  },
+                  modifier = Modifier.testTag("audit_export_json_item"),
+                )
+                DropdownMenuItem(
+                  text = { Text("Export CSV (Share)") },
+                  onClick = {
+                    showExportMenu = false
+                    shareExport(
+                      "text/csv",
+                      "MultiAgent Audit Log (CSV)",
+                      AuditExportFormatter.toCsv(visibleEntries),
+                    )
+                  },
+                  modifier = Modifier.testTag("audit_export_csv_item"),
+                )
+              }
               if (roomEntities.isNotEmpty()) {
                 DropdownMenuItem(
                   text = { Text("Export Room DB JSON (Share)") },

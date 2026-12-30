@@ -209,7 +209,7 @@ class CommandLoopGuardrailEngine(
           isNewlyTripped = true,
         )
       }
-    } else if (previousSame == null || previousSame.signature != signature) {
+    } else {
       quickReentryCount = 0
     }
 
