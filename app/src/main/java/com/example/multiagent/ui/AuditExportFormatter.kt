@@ -34,6 +34,37 @@ object AuditExportFormatter {
     }
   }
 
+  fun roomToJson(entities: List<com.example.multiagent.security.SecurityAuditEntity>): String = buildString {
+    append("[\n")
+    entities.forEachIndexed { idx, entity ->
+      append("  {\n")
+      append("    \"id\": ").append(entity.id).append(",\n")
+      append("    \"timestampMs\": ").append(entity.timestampMs).append(",\n")
+      append("    \"source\": \"").append(escapeJson(entity.source)).append("\",\n")
+      append("    \"severity\": \"").append(escapeJson(entity.severity)).append("\",\n")
+      append("    \"message\": \"").append(escapeJson(entity.message)).append("\"\n")
+      append("  }")
+      if (idx < entities.lastIndex) append(',')
+      append('\n')
+    }
+    append(']')
+  }
+
+  fun roomToCsv(entities: List<com.example.multiagent.security.SecurityAuditEntity>): String = buildString {
+    appendLine("id,timestampMs,source,severity,message")
+    for (entity in entities) {
+      append(csvField(entity.id.toString()))
+      append(',')
+      append(csvField(entity.timestampMs.toString()))
+      append(',')
+      append(csvField(entity.source))
+      append(',')
+      append(csvField(entity.severity))
+      append(',')
+      appendLine(csvField(entity.message))
+    }
+  }
+
   private fun csvField(raw: String): String {
     val safe =
       if (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {

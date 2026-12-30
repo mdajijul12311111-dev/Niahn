@@ -173,6 +173,8 @@ import com.example.multiagent.firebase.CloudUiState
 import com.example.multiagent.firebase.VerificationSyncStatus
 import com.example.multiagent.firebase.VoiceBiometricEnrollmentCard
 import com.example.multiagent.firebase.VoiceLockVerificationDialog
+import com.example.multiagent.security.SecurityAuditDatabase
+import com.example.multiagent.security.SecurityAuditRepository
 import com.example.multiagent.voice.ProtectedAction
 import com.example.multiagent.voice.VoiceActionLockGate
 import com.example.multiagent.voice.VoiceLockDecision
@@ -281,6 +283,11 @@ fun RishaMasterApp(
   val verificationSyncStatus =
     cloudSyncViewModel?.verificationSyncStatus?.collectAsStateWithLifecycle()?.value
       ?: VerificationSyncStatus.NotSynced
+  val securityAuditRepo = remember {
+    SecurityAuditRepository(SecurityAuditDatabase.getInstance(context).securityAuditDao())
+  }
+  val roomAuditLogs =
+    securityAuditRepo.allLogs.collectAsStateWithLifecycle(initialValue = emptyList()).value
   var voiceLockTtlMinutes by remember { mutableStateOf(appPrefs.getVoiceLockTtlMinutes()) }
   var pendingVoiceLock by remember {
     mutableStateOf<Pair<VoiceLockDecision.RequireVerification, () -> Unit>?>(null)
@@ -2599,6 +2606,7 @@ fun RishaMasterApp(
                 securityGateBadgeText = securityGateBadgeText,
                 isSecurityGateAlert = isSecurityGateAlert,
                 cloudAuditCount = cloudAuditDocs.size,
+                roomEntities = roomAuditLogs,
                 onToggleOutsideService = {
                   if (outsideRunning) {
                     DualOutsideControlService.stop(context.applicationContext)

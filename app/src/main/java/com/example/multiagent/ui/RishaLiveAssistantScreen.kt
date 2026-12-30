@@ -112,6 +112,7 @@ fun RishaLiveAssistantScreen(
   securityGateBadgeText: String? = null,
   isSecurityGateAlert: Boolean = false,
   cloudAuditCount: Int = 0,
+  roomEntities: List<com.example.multiagent.security.SecurityAuditEntity> = emptyList(),
 ) {
   val isListening = liveUi.phase == LiveSessionPhase.LIVE_LISTENING
   val isEthanProfile = moodConfig.voiceProfile == VoiceProfile.MALE
@@ -332,6 +333,7 @@ fun RishaLiveAssistantScreen(
       securityGateBadgeText = securityGateBadgeText,
       isSecurityGateAlert = isSecurityGateAlert,
       cloudAuditCount = cloudAuditCount,
+      roomEntities = roomEntities,
       modifier = Modifier.fillMaxWidth().weight(1f),
     )
 

@@ -33,6 +33,7 @@ data class AuditConsoleEntry(
 data class AuditConsoleSummary(
   val total: Int,
   val highRiskCount: Int,
+  val safeCount: Int,
   val blockedOrLockedCount: Int,
   val awaitingConfirmCount: Int,
 )
@@ -172,10 +173,15 @@ object LiveAuditClassifier {
 
   fun summarize(entries: List<AuditConsoleEntry>): AuditConsoleSummary {
     var high = 0
+    var safe = 0
     var blockedOrLocked = 0
     var confirm = 0
     for (entry in entries) {
-      if (entry.riskLevel == AuditRiskLevel.HIGH_RISK) high++
+      if (entry.riskLevel == AuditRiskLevel.HIGH_RISK) {
+        high++
+      } else {
+        safe++
+      }
       if (
         entry.gateStatus == SecurityGateStatus.BLOCKED ||
           entry.gateStatus == SecurityGateStatus.LOCKED_VOICE_GATE ||
@@ -188,6 +194,7 @@ object LiveAuditClassifier {
     return AuditConsoleSummary(
       total = entries.size,
       highRiskCount = high,
+      safeCount = safe,
       blockedOrLockedCount = blockedOrLocked,
       awaitingConfirmCount = confirm,
     )

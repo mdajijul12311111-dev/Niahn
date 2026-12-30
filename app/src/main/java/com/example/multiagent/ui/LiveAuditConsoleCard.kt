@@ -75,6 +75,7 @@ fun LiveAuditConsoleCard(
   securityGateBadgeText: String? = null,
   isSecurityGateAlert: Boolean = false,
   cloudAuditCount: Int = 0,
+  roomEntities: List<com.example.multiagent.security.SecurityAuditEntity> = emptyList(),
 ) {
   val context = LocalContext.current
   var activeFilter by remember { mutableStateOf(AuditConsoleFilter.ALL) }
@@ -214,6 +215,32 @@ fun LiveAuditConsoleCard(
                 },
                 modifier = Modifier.testTag("audit_export_csv_item"),
               )
+              if (roomEntities.isNotEmpty()) {
+                DropdownMenuItem(
+                  text = { Text("Export Room DB JSON (Share)") },
+                  onClick = {
+                    showExportMenu = false
+                    shareExport(
+                      "application/json",
+                      "MultiAgent Room DB Audit Log (JSON)",
+                      AuditExportFormatter.roomToJson(roomEntities),
+                    )
+                  },
+                  modifier = Modifier.testTag("audit_export_room_json_item"),
+                )
+                DropdownMenuItem(
+                  text = { Text("Export Room DB CSV (Share)") },
+                  onClick = {
+                    showExportMenu = false
+                    shareExport(
+                      "text/csv",
+                      "MultiAgent Room DB Audit Log (CSV)",
+                      AuditExportFormatter.roomToCsv(roomEntities),
+                    )
+                  },
+                  modifier = Modifier.testTag("audit_export_room_csv_item"),
+                )
+              }
             }
           }
         }
@@ -250,6 +277,60 @@ fun LiveAuditConsoleCard(
                 if (isSecurityGateAlert) MaterialTheme.colorScheme.onErrorContainer
                 else MaterialTheme.colorScheme.onTertiaryContainer,
             )
+          }
+        }
+      }
+
+      // High-Risk vs. Safe Command Ratio Summary Card
+      if (summary.total > 0) {
+        val highRiskPct = (summary.highRiskCount * 100) / summary.total
+        val safePct = 100 - highRiskPct
+        Surface(
+          color = MaterialTheme.colorScheme.surface,
+          shape = MaterialTheme.shapes.small,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          modifier = Modifier.fillMaxWidth().testTag("audit_ratio_summary_card"),
+        ) {
+          Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "কমান্ড ঝুঁকি অনুপাত (Risk Ratio)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = "মোট ${summary.total} টি",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "নিরাপদ / সাধারণ: ${summary.safeCount} ($safePct%)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+              )
+              Text(
+                text = "উচ্চ ঝুঁকি: ${summary.highRiskCount} ($highRiskPct%)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
           }
         }
       }
