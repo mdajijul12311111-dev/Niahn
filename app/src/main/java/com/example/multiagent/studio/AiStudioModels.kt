@@ -8,6 +8,7 @@ enum class StudioTool(
   val testTag: String,
 ) {
   SEARCH("Search", "Google Search grounded answers & sources", "studio_tool_search"),
+  GUARD("Guard", "Agent loop protection, ActionGuard & Gemini console", "studio_tool_guard"),
   RESEARCH("Research", "Multi-step Search-grounded cited report", "studio_tool_research"),
   MAPS("Maps", "Google Maps places & location insights", "studio_tool_maps"),
   CHAT("AI Chat", "Multi-turn Gemini chat with mode switcher", "studio_tool_chat"),

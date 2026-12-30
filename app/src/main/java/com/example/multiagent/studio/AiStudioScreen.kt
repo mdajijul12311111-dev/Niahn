@@ -311,6 +311,8 @@ fun AiStudioTabContent(
           state = searchState,
           onSubmit = viewModel::runSearch,
         )
+      StudioTool.GUARD ->
+        StudioMultiAgentGuardCard()
       StudioTool.RESEARCH ->
         ResearchReportCard(
           state = researchState,
