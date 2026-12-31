@@ -36,7 +36,6 @@ jobs:
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           EXPECTED_PKG: "com.aistudio.multiagent.kqvxzm"
         run: |
           set -euo pipefail
@@ -44,42 +43,27 @@ jobs:
           python3 - <<'PY'
           import base64, binascii, json, os
 
-          target_path = "app/google-services.json"
           raw = (os.environ.get("GOOGLE_SERVICES_JSON") or "").strip()
-          raw_b64 = (os.environ.get("GOOGLE_SERVICES_JSON_B64") or "").strip()
-          source = raw or raw_b64
-          source_label = "GOOGLE_SERVICES_JSON" if raw else "GOOGLE_SERVICES_JSON_B64"
-          data = None
+          if not raw:
+              raise SystemExit("GOOGLE_SERVICES_JSON is empty")
 
-          if source:
-              # Try raw JSON first, then Base64 JSON
-              try:
-                  data = json.loads(source)
-              except json.JSONDecodeError:
-                  compact = "".join(source.split())
-                  try:
-                      decoded = base64.b64decode(compact, validate=True).decode("utf-8").strip()
-                      data = json.loads(decoded)
-                  except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as e:
-                      raise SystemExit(f"Invalid {source_label} (neither JSON nor valid Base64 JSON): {e}")
-          elif os.path.isfile(target_path) and os.path.getsize(target_path) > 0:
-              try:
-                  with open(target_path, "r", encoding="utf-8") as f:
-                      data = json.load(f)
-              except (OSError, json.JSONDecodeError) as e:
-                  raise SystemExit(f"Invalid existing {target_path}: {e}")
-          else:
-              raise SystemExit("GOOGLE_SERVICES_JSON secret is empty and app/google-services.json is missing")
+          # Strict Base64 decode (rejects raw JSON)
+          compact = "".join(raw.split())
+          try:
+              decoded = base64.b64decode(compact, validate=True).decode("utf-8").strip()
+              data = json.loads(decoded)
+          except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as e:
+              raise SystemExit(f"Invalid Base64 google-services.json: {e}")
 
           if not isinstance(data, dict) or "project_info" not in data or "client" not in data:
               raise SystemExit("Missing project_info or client in google-services.json")
 
-          expected = os.environ["EXPECTED_PKG"]
-          clients = data["client"]
+          clients = data.get("client") or []
           pkgs = [
               c.get("client_info", {}).get("android_client_info", {}).get("package_name")
               for c in clients
           ]
+          expected = os.environ["EXPECTED_PKG"]
           if expected not in pkgs:
               raise SystemExit(f"Missing package {expected} in {pkgs}")
 
@@ -89,14 +73,11 @@ jobs:
               for o in c.get("oauth_client", [])
           )
           if not has_web_oauth:
-              raise SystemExit("Missing Web OAuth client (client_type 3) required for default_web_client_id")
+              raise SystemExit("Missing Web OAuth client (client_type 3)")
 
-          if source:
-              with open(target_path, "w", encoding="utf-8") as f:
-                  json.dump(data, f, indent=2)
-              print("Validated and wrote app/google-services.json")
-          else:
-              print("Validated existing app/google-services.json")
+          with open("app/google-services.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+          print("Wrote valid app/google-services.json")
           PY
 
       - name: Verify Gradle & Environment
