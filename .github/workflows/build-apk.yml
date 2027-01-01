@@ -76,6 +76,7 @@ jobs:
           chmod +x ./gradlew
           java -version
           ./gradlew --version
+          ./gradlew signingReport
           ls -la "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platforms" "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools"
           if [ -f app/src/main/java/com/example/multiagent/character/RihadOrRishaCharacter.kt ] || [ -f app/src/main/java/com/example/multiagent/character/RihadRishaVideoStage.kt ]; then
             echo "::error::Delete leftover duplicate files RihadOrRishaCharacter.kt and RihadRishaVideoStage.kt from app/src/main/java/com/example/multiagent/character/."
