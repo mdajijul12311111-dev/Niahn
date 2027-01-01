@@ -539,6 +539,7 @@ fun ElenaMasterApp(
   var elenaLiveSessionRef by remember {
     mutableStateOf<LiveConversationSessionController?>(null)
   }
+  val voiceCycleManagerRef = remember { arrayOfNulls<AssistantVoiceCycleManager>(1) }
   lateinit var voiceCycleManager: AssistantVoiceCycleManager
 
   val voiceEngine = remember {
@@ -547,7 +548,7 @@ fun ElenaMasterApp(
       apiKeyProvider = { apiKeys[AiProviderOption.GEMINI].orEmpty() },
       onSpeakingStateChange = { speaking ->
         isSpeaking = speaking
-        voiceCycleManager.updateSpeakingState(speaking)
+        voiceCycleManagerRef[0]?.updateSpeakingState(speaking)
         if (!speaking && liveTurnState.phase == LiveSessionPhase.LIVE_SPEAKING) {
           liveSessionControllerRef?.markTurnCompleteToStandby()
         }
@@ -1384,6 +1385,7 @@ fun ElenaMasterApp(
       },
     )
   }
+  voiceCycleManagerRef[0] = voiceCycleManager
 
   val liveSessionController = remember {
     LiveConversationSessionController(

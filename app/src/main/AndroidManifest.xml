@@ -39,7 +39,7 @@
         android:theme="@style/Theme.MyApplication">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.example.multiagent.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.MyApplication">
@@ -51,7 +51,7 @@
         </activity>
 
         <service
-            android:name=".AgentAccessibilityService"
+            android:name="com.example.multiagent.AgentAccessibilityService"
             android:exported="false"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -65,22 +65,22 @@
         </service>
 
         <service
-            android:name=".service.ContinuousVoiceForegroundService"
+            android:name="com.example.multiagent.service.ContinuousVoiceForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
         <service
-            android:name=".outside.OutsideControlForegroundService"
+            android:name="com.example.multiagent.outside.OutsideControlForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
         <service
-            android:name=".step3.OutsideVoiceService"
+            android:name="com.example.multiagent.step3.OutsideVoiceService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
         <service
-            android:name=".outside.DualOutsideControlService"
+            android:name="com.example.multiagent.outside.DualOutsideControlService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
     </application>

@@ -45,6 +45,7 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.multiagent.ui.PremiumOrbView
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -55,23 +56,61 @@ fun FirebaseAuthGate(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val credentialManager = remember(context) { CredentialManager.create(context) }
-  var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-  var attemptedAutoSignIn by remember { mutableStateOf(false) }
+  var retryNonce by remember { mutableStateOf(0) }
 
-  DisposableEffect(Unit) {
-    val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
-    Firebase.auth.addAuthStateListener(listener)
-    onDispose { Firebase.auth.removeAuthStateListener(listener) }
+  val initResult =
+    remember(context, retryNonce) {
+      runCatching {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+          val initialized = FirebaseApp.initializeApp(context)
+          checkNotNull(initialized) {
+            "Default FirebaseApp is not initialized. Verify app/google-services.json is included in the APK."
+          }
+        }
+        val auth = Firebase.auth
+        val credentialManager = CredentialManager.create(context)
+        val webClientIdRes =
+          context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        val webClientId = if (webClientIdRes != 0) context.getString(webClientIdRes) else ""
+        check(webClientId.isNotBlank()) {
+          "Missing default_web_client_id. Add a Web OAuth client (client_type: 3) in Firebase and regenerate google-services.json."
+        }
+        auth to credentialManager
+      }
+    }
+
+  val pair = initResult.getOrNull()
+  if (pair == null) {
+    val reason =
+      initResult.exceptionOrNull()?.let { "${it::class.java.simpleName}: ${it.message.orEmpty()}" }
+        ?: "Unknown Firebase configuration error"
+    FirebaseConfigErrorScreen(
+      title = stringResource(R.string.firebase_config_error_title),
+      description = stringResource(R.string.firebase_config_error_desc),
+      detail = reason,
+      primaryActionLabel = stringResource(R.string.firebase_retry_button),
+      onPrimaryAction = { retryNonce++ },
+    )
+    return
   }
 
-  LaunchedEffect(Unit) {
+  val (auth, credentialManager) = pair
+  var currentUser by remember(auth) { mutableStateOf(auth.currentUser) }
+  var attemptedAutoSignIn by remember(auth) { mutableStateOf(false) }
+
+  DisposableEffect(auth) {
+    val listener = FirebaseAuth.AuthStateListener { firebaseAuth -> currentUser = firebaseAuth.currentUser }
+    auth.addAuthStateListener(listener)
+    onDispose { auth.removeAuthStateListener(listener) }
+  }
+
+  LaunchedEffect(auth) {
     if (!attemptedAutoSignIn && currentUser == null) {
       attemptedAutoSignIn = true
       attemptAutoSignIn(
         context = context,
         credentialManager = credentialManager,
-        onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+        onAuthSuccess = { currentUser = auth.currentUser },
         onUnauthenticated = {},
         scope = scope,
       )
@@ -82,12 +121,81 @@ fun FirebaseAuthGate(
   if (user == null) {
     AuthScreen(
       credentialManager = credentialManager,
-      onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+      onAuthSuccess = { currentUser = auth.currentUser },
     )
   } else {
     key(user.uid) {
       authenticatedContent(user) {
         signOutWithCleanup(credentialManager = credentialManager, scope = scope)
+      }
+    }
+  }
+}
+
+@Composable
+internal fun FirebaseConfigErrorScreen(
+  title: String,
+  description: String,
+  detail: String,
+  primaryActionLabel: String,
+  onPrimaryAction: () -> Unit,
+) {
+  Surface(
+    modifier = Modifier.fillMaxSize(),
+    color = MaterialTheme.colorScheme.background,
+  ) {
+    Box(
+      modifier = Modifier.fillMaxSize().padding(24.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Column(
+        modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.app_name),
+          style = MaterialTheme.typography.headlineMedium,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.error,
+          textAlign = TextAlign.Center,
+        )
+        Text(
+          text = description,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textAlign = TextAlign.Center,
+        )
+        if (detail.isNotBlank()) {
+          Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(
+              text = detail,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.padding(12.dp),
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
+        Button(
+          onClick = onPrimaryAction,
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(min = 48.dp)
+              .testTag("firebase_config_retry_button"),
+        ) {
+          Text(primaryActionLabel)
+        }
       }
     }
   }

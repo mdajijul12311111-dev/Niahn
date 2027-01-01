@@ -22,28 +22,32 @@ class GeminiOnlyVoiceEngine(
 
   init {
     tts =
-      TextToSpeech(context.applicationContext) { status ->
-        if (status == TextToSpeech.SUCCESS) {
-          tts?.language = Locale.forLanguageTag("bn-BD")
-          tts?.setOnUtteranceProgressListener(
-            object : UtteranceProgressListener() {
-              override fun onStart(utteranceId: String?) {
-                onSpeakingStateChange(true)
-              }
+      runCatching {
+        TextToSpeech(context.applicationContext) { status ->
+          if (status == TextToSpeech.SUCCESS) {
+            runCatching {
+              tts?.language = Locale.forLanguageTag("bn-BD")
+              tts?.setOnUtteranceProgressListener(
+                object : UtteranceProgressListener() {
+                  override fun onStart(utteranceId: String?) {
+                    onSpeakingStateChange(true)
+                  }
 
-              override fun onDone(utteranceId: String?) {
-                onSpeakingStateChange(false)
-              }
+                  override fun onDone(utteranceId: String?) {
+                    onSpeakingStateChange(false)
+                  }
 
-              @Deprecated("Deprecated in Java")
-              override fun onError(utteranceId: String?) {
-                onSpeakingStateChange(false)
-              }
+                  @Deprecated("Deprecated in Java")
+                  override fun onError(utteranceId: String?) {
+                    onSpeakingStateChange(false)
+                  }
+                }
+              )
+              ttsReady = true
             }
-          )
-          ttsReady = true
+          }
         }
-      }
+      }.getOrNull()
   }
 
   suspend fun askGeminiForVoice(
