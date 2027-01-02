@@ -213,6 +213,8 @@
     <string name="firebase_auth_error_user_disabled">এই Google অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে। অনুগ্রহ করে অন্য একটি অ্যাকাউন্ট ব্যবহার করুন।</string>
     <string name="firebase_auth_error_too_many_requests">অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার সাইন-ইন করুন।</string>
     <string name="firebase_auth_error_firebase_auth">Firebase অথেনটিকেশন ব্যর্থ হয়েছে (%1$s)। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
+    <string name="firebase_auth_error_empty_id_token">Google অ্যাকাউন্ট থেকে idToken পাওয়া যায়নি। OAuth consent screen ও SHA-1 যাচাই করে আবার চেষ্টা করুন।</string>
+    <string name="firebase_auth_error_null_user">Firebase লগইন সম্পন্ন হলেও ইউজার সেশন তৈরি হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
     <string name="firebase_auth_error_generic">Google Sign-In ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ ও Google Play Services পরীক্ষা করে আবার চেষ্টা করুন।</string>
     <string name="console_open_studio">Voice &amp; Studio</string>
     <string name="console_back_to_dashboard">Command Console</string>

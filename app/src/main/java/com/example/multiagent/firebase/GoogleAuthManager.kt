@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
+import android.widget.Toast
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -100,6 +101,30 @@ private fun isNetworkHint(message: String): Boolean {
   return lower.contains("network") || lower.contains("timeout") || lower.contains("offline")
 }
 
+private fun extractDiagnosticCode(error: Throwable): String {
+  val parts = mutableListOf(error::class.java.simpleName)
+  if (error is FirebaseAuthException && error.errorCode.isNotBlank()) {
+    parts += "code=${error.errorCode}"
+  }
+  if (error is GetCredentialException && error.type.isNotBlank()) {
+    parts += "type=${error.type}"
+  }
+  val statusCode = extractStatusCode(error) ?: error.cause?.let { extractStatusCode(it) }
+  if (statusCode != null) {
+    parts += "statusCode=$statusCode"
+  }
+  return parts.joinToString(" | ")
+}
+
+private fun extractStatusCode(error: Throwable): Int? =
+  runCatching { error.javaClass.getMethod("getStatusCode").invoke(error) as? Int }.getOrNull()
+
+private fun showAuthDebugToast(context: Context, stage: String, detail: String) {
+  runCatching {
+    Toast.makeText(context.applicationContext, "Auth [$stage]: $detail", Toast.LENGTH_LONG).show()
+  }
+}
+
 fun attemptAutoSignIn(
   context: Context,
   credentialManager: CredentialManager,
@@ -145,7 +170,8 @@ fun attemptAutoSignIn(
       }
     } catch (e: CancellationException) {
       throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(AUTH_TAG, "[autoSignIn] skipped: ${extractDiagnosticCode(e)} msg=${e.message}")
       onUnauthenticated()
     }
   }
@@ -173,23 +199,55 @@ fun onGoogleSignInClicked(
   val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
   val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
   scope.launch {
+    var stage = "getCredential"
     try {
+      Log.d(AUTH_TAG, "[$stage] launching Credential Manager picker")
       val cred = credentialManager.getCredential(activity, request).credential
-      if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-        val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-        Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-        onAuthSuccess()
-      } else {
-        onAuthError(context.getString(R.string.firebase_auth_error_unexpected_credential))
+      if (cred !is CustomCredential || cred.type != TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+        val detail = "cred=${cred::class.java.simpleName} type=${cred.type}"
+        Log.e(AUTH_TAG, "[$stage] unexpected credential: $detail")
+        showAuthDebugToast(context, stage, detail)
+        onAuthError("${context.getString(R.string.firebase_auth_error_unexpected_credential)}\n[$stage] $detail")
+        return@launch
       }
+
+      stage = "idToken"
+      val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+      if (token.isBlank()) {
+        val detail = "empty_id_token"
+        Log.e(AUTH_TAG, "[$stage] GoogleIdTokenCredential returned blank idToken")
+        showAuthDebugToast(context, stage, detail)
+        onAuthError("${context.getString(R.string.firebase_auth_error_empty_id_token)}\n[$stage] $detail")
+        return@launch
+      }
+      Log.d(AUTH_TAG, "[$stage] received non-empty idToken (length=${token.length})")
+
+      stage = "signInWithCredential"
+      val authResult =
+        Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+      if (authResult.user == null) {
+        val detail = "null_firebase_user"
+        Log.e(AUTH_TAG, "[$stage] signInWithCredential completed but user is null")
+        showAuthDebugToast(context, stage, detail)
+        onAuthError("${context.getString(R.string.firebase_auth_error_null_user)}\n[$stage] $detail")
+        return@launch
+      }
+
+      Log.i(AUTH_TAG, "[$stage] Firebase sign-in succeeded (hasUser=true)")
+      onAuthSuccess()
     } catch (e: GetCredentialCancellationException) {
-      Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+      val detail = "type=${e.type} msg=${e.message ?: "cancelled"}"
+      Log.w(AUTH_TAG, "[$stage] flow cancelled/dismissed: $detail", e)
+      showAuthDebugToast(context, stage, "cancelled ($detail)")
       onAuthCancelled()
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Log.e(AUTH_TAG, "Google Sign-In failed: ${e::class.java.simpleName}", e)
-      onAuthError(resolveGoogleSignInErrorMessage(context, e))
+      val diagnostic = extractDiagnosticCode(e)
+      Log.e(AUTH_TAG, "[$stage] failed: $diagnostic msg=${e.message}", e)
+      showAuthDebugToast(context, stage, diagnostic)
+      val userMessage = resolveGoogleSignInErrorMessage(context, e)
+      onAuthError("$userMessage\n[$stage] $diagnostic")
     }
   }
 }
