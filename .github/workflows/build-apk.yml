@@ -68,6 +68,33 @@ jobs:
           print("Validated committed app/google-services.json")
           PY
 
+      - name: Prepare & Inspect Debug Keystore
+        shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" "$HOME/.config/.android"
+          KS="$HOME/.android/debug.keystore"
+
+          if [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS"
+          elif [ ! -f "$KS" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          cp -f "$KS" "$HOME/.config/.android/debug.keystore"
+          echo "=== DEBUG KEYSTORE FINGERPRINTS ==="
+          keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
+
       - name: Verify Gradle & Environment
         shell: bash
         run: |
