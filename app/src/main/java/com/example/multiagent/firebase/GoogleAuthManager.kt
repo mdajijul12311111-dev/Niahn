@@ -9,14 +9,23 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -32,6 +41,64 @@ tailrec fun Context?.findActivity(): Activity? =
     is ContextWrapper -> baseContext.findActivity()
     else -> null
   }
+
+internal fun resolveGoogleSignInErrorMessage(context: Context, error: Throwable): String {
+  val rawMessage = error.message.orEmpty()
+  return when (error) {
+    is NoCredentialException -> context.getString(R.string.firebase_auth_error_no_credential)
+    is GetCredentialProviderConfigurationException ->
+      context.getString(R.string.firebase_auth_error_provider_config)
+    is GetCredentialUnsupportedException ->
+      context.getString(R.string.firebase_auth_error_unsupported)
+    is GetCredentialInterruptedException ->
+      context.getString(R.string.firebase_auth_error_interrupted)
+    is GoogleIdTokenParsingException ->
+      context.getString(R.string.firebase_auth_error_unexpected_credential)
+    is FirebaseNetworkException, is IOException ->
+      context.getString(R.string.firebase_auth_error_network)
+    is FirebaseAuthException ->
+      when (error.errorCode) {
+        "ERROR_USER_DISABLED" -> context.getString(R.string.firebase_auth_error_user_disabled)
+        "ERROR_TOO_MANY_REQUESTS" ->
+          context.getString(R.string.firebase_auth_error_too_many_requests)
+        "ERROR_NETWORK_REQUEST_FAILED" ->
+          context.getString(R.string.firebase_auth_error_network)
+        else ->
+          context.getString(R.string.firebase_auth_error_firebase_auth, error.errorCode)
+      }
+    is GetCredentialException ->
+      when {
+        isDeveloperConfigMismatch(rawMessage) ->
+          context.getString(R.string.firebase_auth_error_developer_config)
+        isNetworkHint(rawMessage) ->
+          context.getString(R.string.firebase_auth_error_network)
+        else -> context.getString(R.string.firebase_auth_error_generic)
+      }
+    else ->
+      when {
+        isDeveloperConfigMismatch(rawMessage) ->
+          context.getString(R.string.firebase_auth_error_developer_config)
+        isNetworkHint(rawMessage) ->
+          context.getString(R.string.firebase_auth_error_network)
+        else -> context.getString(R.string.firebase_auth_error_generic)
+      }
+  }
+}
+
+private fun isDeveloperConfigMismatch(message: String): Boolean {
+  val lower = message.lowercase()
+  return lower.contains("developer_error") ||
+    lower.contains("developer console") ||
+    lower.contains("10:") ||
+    lower.contains("sha-1") ||
+    lower.contains("sha1") ||
+    lower.contains("28444")
+}
+
+private fun isNetworkHint(message: String): Boolean {
+  val lower = message.lowercase()
+  return lower.contains("network") || lower.contains("timeout") || lower.contains("offline")
+}
 
 fun attemptAutoSignIn(
   context: Context,
@@ -93,14 +160,14 @@ fun onGoogleSignInClicked(
   onAuthCancelled: () -> Unit = {},
 ) {
   val activity = context.findActivity() ?: run {
-    onAuthError("Unable to launch Google Sign-In without an Activity context")
+    onAuthError(context.getString(R.string.firebase_auth_error_no_activity))
     return
   }
   val clientId =
     try {
       context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-      onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+      onAuthError(context.getString(R.string.firebase_auth_error_missing_client_id))
       return
     }
   val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -113,7 +180,7 @@ fun onGoogleSignInClicked(
         Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
         onAuthSuccess()
       } else {
-        onAuthError("Unexpected credential type")
+        onAuthError(context.getString(R.string.firebase_auth_error_unexpected_credential))
       }
     } catch (e: GetCredentialCancellationException) {
       Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
@@ -121,8 +188,8 @@ fun onGoogleSignInClicked(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Log.e(AUTH_TAG, "Google Sign-In failed", e)
-      onAuthError(e.localizedMessage ?: "Sign in failed")
+      Log.e(AUTH_TAG, "Google Sign-In failed: ${e::class.java.simpleName}", e)
+      onAuthError(resolveGoogleSignInErrorMessage(context, e))
     }
   }
 }

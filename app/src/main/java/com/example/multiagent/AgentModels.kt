@@ -86,6 +86,51 @@ object AuditLogger {
   private val _entries = MutableStateFlow<List<AuditLogEntry>>(emptyList())
   val entries: StateFlow<List<AuditLogEntry>> = _entries.asStateFlow()
 
+  @Volatile private var onPersistEntry: ((AuditLogEntry) -> Unit)? = null
+  @Volatile private var onClearPersisted: (() -> Unit)? = null
+  @Volatile private var onCloudPersistEntry: ((AuditLogEntry) -> Unit)? = null
+  @Volatile private var onCloudClear: (() -> Unit)? = null
+
+  fun attachPersistence(
+    onPersist: (AuditLogEntry) -> Unit,
+    onClear: () -> Unit,
+  ) {
+    onPersistEntry = onPersist
+    onClearPersisted = onClear
+  }
+
+  fun detachPersistence() {
+    onPersistEntry = null
+    onClearPersisted = null
+  }
+
+  fun attachCloudSink(
+    onPersist: (AuditLogEntry) -> Unit,
+    onClear: () -> Unit,
+  ) {
+    onCloudPersistEntry = onPersist
+    onCloudClear = onClear
+  }
+
+  fun detachCloudSink() {
+    onCloudPersistEntry = null
+    onCloudClear = null
+  }
+
+  fun hydrateEntries(savedEntries: List<AuditLogEntry>) {
+    if (savedEntries.isEmpty()) return
+    _entries.update { current ->
+      val combined =
+        (current + savedEntries)
+          .distinctBy { "${it.timestampMs}|${it.source}|${it.message}|${it.severity}" }
+          .sortedByDescending { it.timestampMs }
+          .take(MAX_ENTRIES)
+      val maxId = combined.maxOfOrNull { it.id } ?: 0L
+      idGenerator.updateAndGet { existing -> maxOf(existing, maxId + 1L) }
+      combined
+    }
+  }
+
   fun log(
     source: String,
     message: String,
@@ -100,9 +145,13 @@ object AuditLogger {
         severity = severity,
       )
     _entries.update { current -> (listOf(entry) + current).take(MAX_ENTRIES) }
+    runCatching { onPersistEntry?.invoke(entry) }
+    runCatching { onCloudPersistEntry?.invoke(entry) }
   }
 
   fun clear() {
     _entries.value = emptyList()
+    runCatching { onClearPersisted?.invoke() }
+    runCatching { onCloudClear?.invoke() }
   }
 }

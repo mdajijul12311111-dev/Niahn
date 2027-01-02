@@ -246,5 +246,32 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isOwner(userId) && isValidId(eventId);
     }
+
+    function isValidConsoleAuditLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.source is string && data.source.size() >= 1 && data.source.size() <= 64 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.severity is string && (
+               data.severity == 'INFO' ||
+               data.severity == 'SUCCESS' ||
+               data.severity == 'BLOCKED' ||
+               data.severity == 'CRITICAL'
+             ) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/console_audit_logs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll(['userId', 'source', 'message', 'severity', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'source', 'message', 'severity', 'createdAt']) &&
+                       isValidConsoleAuditLog(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
   }
 }

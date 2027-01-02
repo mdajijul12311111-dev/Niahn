@@ -288,6 +288,36 @@
         }
       },
       "required": ["userId", "riskLevel", "gateStatus", "summary", "createdAt"]
+    },
+    "ConsoleAuditLog": {
+      "title": "ConsoleAuditLog",
+      "description": "Immutable per-user Command Console activity and execution audit log synced in real time.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "source": {
+          "type": "string",
+          "description": "Component or agent source emitting the log (1-64 characters)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Audit log message describing the agent activity or command result (1-500 characters)."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "SUCCESS", "BLOCKED", "CRITICAL"],
+          "description": "Severity level of the audit entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "source", "message", "severity", "createdAt"]
     }
   },
   "firestore": {
@@ -310,6 +340,10 @@
     "/users/{userId}/audit_events/{eventId}": {
       "schema": { "$ref": "#/entities/AuditEvent" },
       "description": "Append-only per-user high-risk and security-gate audit log subcollection."
+    },
+    "/users/{userId}/console_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ConsoleAuditLog" },
+      "description": "Append-only per-user live Command Console audit log subcollection."
     }
   }
 }

@@ -575,4 +575,86 @@ test("Audit events: append-only high-risk log schema, ordered query & isolation"
   await assertSucceeds(aliceCol.doc("evt_1").delete());
 });
 
+test("Console audit logs: append-only activity log schema, ordered query & isolation", async () => {
+  const created = new Date(Date.now() - 10000);
+  function validConsoleLog(uid, overrides = {}) {
+    return {
+      userId: uid,
+      source: "AccessibilityService",
+      message: "Executed Back (pkg=com.android.settings).",
+      severity: "SUCCESS",
+      createdAt: created,
+      ...overrides,
+    };
+  }
+
+  // Unauthenticated denied
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const unauthCol = unauthDb.collection("users").doc(ALICE_UID).collection("console_audit_logs");
+  await assertFails(unauthCol.get());
+  await assertFails(unauthCol.doc("log_1").set(validConsoleLog(ALICE_UID)));
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceCol = aliceDb.collection("users").doc(ALICE_UID).collection("console_audit_logs");
+
+  // Empty ordered list allowed for owner (matches observeConsoleAuditLogs)
+  await assertSucceeds(aliceCol.orderBy("createdAt", "desc").limit(50).get());
+
+  // Valid creates across allowed severities
+  await assertSucceeds(aliceCol.doc("log_1").set(validConsoleLog(ALICE_UID)));
+  await assertSucceeds(
+    aliceCol.doc("log_2").set(
+      validConsoleLog(ALICE_UID, {
+        source: "ActionGuard",
+        message: "KILL SWITCH ENGAGED: Console emergency stop",
+        severity: "CRITICAL",
+        createdAt: new Date(Date.now() - 5000),
+      })
+    )
+  );
+  await assertSucceeds(aliceCol.orderBy("createdAt", "desc").limit(50).get());
+
+  // Append-only: update denied even for owner
+  await assertFails(
+    aliceCol.doc("log_1").update({
+      severity: "INFO",
+    })
+  );
+
+  // Reject invalid severity, blank/oversized source or message, future timestamp, and shadow field / @DocumentId
+  await assertFails(
+    aliceCol.doc("log_bad_sev").set(validConsoleLog(ALICE_UID, { severity: "DEBUG" }))
+  );
+  await assertFails(
+    aliceCol.doc("log_empty_src").set(validConsoleLog(ALICE_UID, { source: "" }))
+  );
+  await assertFails(
+    aliceCol.doc("log_big_src").set(validConsoleLog(ALICE_UID, { source: "s".repeat(65) }))
+  );
+  await assertFails(
+    aliceCol.doc("log_empty_msg").set(validConsoleLog(ALICE_UID, { message: "" }))
+  );
+  await assertFails(
+    aliceCol.doc("log_big_msg").set(validConsoleLog(ALICE_UID, { message: "m".repeat(501) }))
+  );
+  await assertFails(
+    aliceCol.doc("log_future").set(validConsoleLog(ALICE_UID, { createdAt: new Date(Date.now() + 60000) }))
+  );
+  await assertFails(
+    aliceCol.doc("log_shadow").set(validConsoleLog(ALICE_UID, { id: "log_shadow" }))
+  );
+
+  // Cross-user Bob cannot read, list, write, or delete Alice's console logs
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const bobCol = bobDb.collection("users").doc(ALICE_UID).collection("console_audit_logs");
+  await assertFails(bobCol.get());
+  await assertFails(bobCol.doc("log_1").get());
+  await assertFails(bobCol.doc("log_1").set(validConsoleLog(BOB_UID)));
+  await assertFails(bobCol.doc("log_1").delete());
+
+  // Owner can delete their own console audit log (clear logs)
+  await assertSucceeds(aliceCol.doc("log_1").delete());
+});
+
+
 

@@ -1,6 +1,7 @@
 package com.example.multiagent
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.example.multiagent.console.sanitizeTextForSpeech
 import com.google.firebase.FirebaseApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

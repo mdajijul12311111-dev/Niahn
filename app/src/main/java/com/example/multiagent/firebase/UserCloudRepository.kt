@@ -53,6 +53,9 @@ class UserCloudRepository(
   private fun auditEventsCollectionRef(userId: String) =
     db.collection("users").document(userId).collection("audit_events")
 
+  private fun consoleAuditLogsCollectionRef(userId: String) =
+    db.collection("users").document(userId).collection("console_audit_logs")
+
   fun observeSettings(userId: String): Flow<UserSettingsDoc?> = flow {
     val uid = requireUserId()
     check(uid == userId) { "Signed-in user changed; refusing cross-user read." }
@@ -696,6 +699,114 @@ class UserCloudRepository(
     }
   }
 
+  /**
+   * Streams the newest [pageSize] immutable Command Console audit log entries for the signed-in user.
+   */
+  fun observeConsoleAuditLogs(
+    userId: String,
+    pageSize: Long = CONSOLE_AUDIT_LOGS_PAGE_SIZE,
+  ): Flow<List<ConsoleAuditLogDoc>> = flow {
+    val uid = requireUserId()
+    check(uid == userId) { "Signed-in user changed; refusing cross-user console audit read." }
+    val path = "users/$uid/console_audit_logs"
+    val bounded = pageSize.coerceIn(1L, MAX_CONSOLE_AUDIT_LOGS_PAGE_SIZE)
+    emitAll(
+      consoleAuditLogsCollectionRef(uid)
+        .orderBy("createdAt", Query.Direction.DESCENDING)
+        .limit(bounded)
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObjects(
+            ConsoleAuditLogDoc::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+          )
+        }
+        .catch { error ->
+          val firestoreError =
+            generateSequence(error) { it.cause }
+              .filterIsInstance<FirebaseFirestoreException>()
+              .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  /**
+   * Persists a single immutable Command Console audit log entry matching firestore.rules constraints.
+   */
+  suspend fun recordConsoleAuditLog(
+    userId: String,
+    source: String,
+    message: String,
+    severity: String,
+  ): Result<String> {
+    var docPath = "users/$userId/console_audit_logs"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId) { "Signed-in user changed; refusing cross-user console audit write." }
+      val safeSource = source.trim().ifBlank { "Console" }.take(64)
+      val safeMessage = message.trim().take(500)
+      require(safeMessage.isNotEmpty()) { "Console audit log message must not be empty." }
+      val safeSeverity =
+        when (severity) {
+          "INFO", "SUCCESS", "BLOCKED", "CRITICAL" -> severity
+          else -> "INFO"
+        }
+
+      val docRef = consoleAuditLogsCollectionRef(uid).document()
+      docPath = docRef.path
+      val payload =
+        mapOf(
+          "userId" to uid,
+          "source" to safeSource,
+          "message" to safeMessage,
+          "severity" to safeSeverity,
+          "createdAt" to FieldValue.serverTimestamp(),
+        )
+      docRef.set(payload).await()
+      Result.success(docRef.id)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.CREATE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  /**
+   * Deletes the signed-in user's synced Command Console audit log entries in bounded batches.
+   */
+  suspend fun clearConsoleAuditLogs(userId: String): Result<Unit> {
+    val path = "users/$userId/console_audit_logs"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId) { "Signed-in user changed; refusing cross-user console audit clear." }
+      while (true) {
+        val snap =
+          consoleAuditLogsCollectionRef(uid)
+            .limit(MAX_BATCH_SIZE.toLong())
+            .get()
+            .await()
+        if (snap.isEmpty) break
+        db.runBatch { batch ->
+          snap.documents.forEach { doc -> batch.delete(doc.reference) }
+        }.await()
+        if (snap.size() < MAX_BATCH_SIZE) break
+      }
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.DELETE, path)
+      Result.failure(e)
+    }
+  }
+
   companion object {
     const val PREFERENCES_DOC_ID = "preferences"
     const val ENROLLMENT_DOC_ID = "primary"
@@ -704,6 +815,8 @@ class UserCloudRepository(
     const val MAX_NOTES_PAGE_SIZE = 50L
     const val AUDIT_EVENTS_PAGE_SIZE = 25L
     const val MAX_AUDIT_EVENTS_PAGE_SIZE = 50L
+    const val CONSOLE_AUDIT_LOGS_PAGE_SIZE = 50L
+    const val MAX_CONSOLE_AUDIT_LOGS_PAGE_SIZE = 150L
     const val MAX_BATCH_SIZE = 450
     val ALLOWED_VOICE_LOCK_TTL_LONG = setOf(0L, 5L, 15L, 30L)
   }

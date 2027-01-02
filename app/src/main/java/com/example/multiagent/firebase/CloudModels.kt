@@ -97,4 +97,16 @@ data class AuditEventDoc(
   @ServerTimestamp val createdAt: Timestamp? = null,
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ConsoleAuditLogDoc(
+  @DocumentId val id: String = "",
+  val userId: String = "",
+  val source: String = "",
+  val message: String = "",
+  val severity: String = "INFO",
+  @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+
 

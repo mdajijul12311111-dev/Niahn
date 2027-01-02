@@ -225,6 +225,10 @@ class MultiAgentViewModel(
     actionGuard.unblockPackage(packageName)
   }
 
+  fun resetBlockedPackagesToDefault() {
+    actionGuard.replaceBlockedPackages(ActionGuard.DEFAULT_BLOCKED_PACKAGES, logAudit = true)
+  }
+
   fun applyLoopManualOverride(
     operatorNoteBn: String = "ব্যবহারকারী নিজে Manual Override দিয়ে লুপ গার্ড আনলক করেছেন।",
   ) {

@@ -105,6 +105,19 @@ class ActionGuard(
   }
 
   @Synchronized
+  fun replaceBlockedPackages(packages: Set<String>, logAudit: Boolean = false) {
+    val clean = packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    _blockedPackages.value = clean
+    if (logAudit) {
+      AuditLogger.log(
+        "ActionGuard",
+        "Blocked package list updated (${clean.size} packages).",
+        AuditSeverity.INFO,
+      )
+    }
+  }
+
+  @Synchronized
   fun evaluate(action: SafeAction, currentPackage: String?): GuardDecision {
     // Emergency STOP is always permitted so the user or agent can halt immediately.
     if (action == SafeAction.STOP) {

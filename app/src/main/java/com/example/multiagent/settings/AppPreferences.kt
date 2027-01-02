@@ -165,6 +165,30 @@ class AppPreferences(context: Context) {
     }
   }
 
+  fun getConsolePersonaName(defaultName: String): String =
+    prefs?.getString(KEY_CONSOLE_PERSONA, defaultName) ?: defaultName
+
+  fun setConsolePersonaName(personaName: String) {
+    prefs?.edit()?.putString(KEY_CONSOLE_PERSONA, personaName)?.apply()
+  }
+
+  fun isConsoleVoiceFeedbackEnabled(): Boolean =
+    prefs?.getBoolean(KEY_CONSOLE_VOICE_FEEDBACK, true) ?: true
+
+  fun setConsoleVoiceFeedbackEnabled(enabled: Boolean) {
+    prefs?.edit()?.putBoolean(KEY_CONSOLE_VOICE_FEEDBACK, enabled)?.apply()
+  }
+
+  fun getConsoleBlockedPackages(): Set<String>? {
+    val stored = prefs?.getStringSet(KEY_CONSOLE_BLOCKED_PACKAGES, null) ?: return null
+    return stored.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+  }
+
+  fun setConsoleBlockedPackages(packages: Set<String>) {
+    val clean = packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    prefs?.edit()?.putStringSet(KEY_CONSOLE_BLOCKED_PACKAGES, HashSet(clean))?.apply()
+  }
+
   companion object {
     private const val PREFS_NAME = "elena_ui_preferences"
     private const val KEY_DARK_THEME = "dark_theme"
@@ -186,6 +210,9 @@ class AppPreferences(context: Context) {
     private const val KEY_MEDIUM_TRUST_THRESHOLD = "medium_trust_threshold"
     private const val KEY_VOICE_LOCK_TTL_MIN = "voice_lock_ttl_min"
     private const val KEY_ORBIT_GAME_HIGH_SCORE = "orbit_game_high_score"
+    private const val KEY_CONSOLE_PERSONA = "console_persona"
+    private const val KEY_CONSOLE_VOICE_FEEDBACK = "console_voice_feedback_enabled"
+    private const val KEY_CONSOLE_BLOCKED_PACKAGES = "console_blocked_packages"
     const val DEFAULT_COMMAND_TIMEOUT_SEC = 6
     const val DEFAULT_HANGOUT_TIMEOUT_SEC = 180
     const val DEFAULT_LIVE_TIMEOUT_SEC = 600

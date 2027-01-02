@@ -592,6 +592,56 @@ class CloudSyncViewModel(
     }
   }
 
+  val consoleAuditLogsState: StateFlow<CloudUiState<List<ConsoleAuditLogDoc>>> =
+    repository
+      .observeConsoleAuditLogs(currentUserId)
+      .map<List<ConsoleAuditLogDoc>, CloudUiState<List<ConsoleAuditLogDoc>>> {
+        CloudUiState.Success(it)
+      }
+      .catch { error ->
+        val firestoreError =
+          generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) throw error
+        val rootError = firestoreError ?: error
+        Log.w(TAG, "Error observing console audit logs", rootError)
+        emit(CloudUiState.Error(rootError.message ?: "Failed to sync cloud audit logs"))
+      }
+      .stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = CloudUiState.Loading,
+      )
+
+  fun recordConsoleAuditLog(source: String, message: String, severity: String) {
+    viewModelScope.launch {
+      val result =
+        repository.recordConsoleAuditLog(
+          userId = currentUserId,
+          source = source,
+          message = message,
+          severity = severity,
+        )
+      result.onFailure { e ->
+        Log.w(TAG, "Failed to sync console audit log to Firestore", e)
+      }
+    }
+  }
+
+  fun clearConsoleAuditLogs() {
+    viewModelScope.launch {
+      _isSyncing.value = true
+      val result = repository.clearConsoleAuditLogs(currentUserId)
+      _isSyncing.value = false
+      result
+        .onSuccess { _syncMessage.value = "ক্লাউড অডিট লগ মুছে ফেলা হয়েছে" }
+        .onFailure { e ->
+          _syncMessage.value = "অডিট লগ ডিলিট ব্যর্থ: ${e.localizedMessage ?: "Error"}"
+        }
+    }
+  }
+
   private companion object {
     const val TAG = "CloudSyncVM"
     const val STOP_TIMEOUT_MILLIS = 5000L
