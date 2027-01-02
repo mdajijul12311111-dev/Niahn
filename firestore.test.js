@@ -654,7 +654,137 @@ test("Console audit logs: append-only activity log schema, ordered query & isola
 
   // Owner can delete their own console audit log (clear logs)
   await assertSucceeds(aliceCol.doc("log_1").delete());
+
+  // Valid personaTag allowed; oversized personaTag rejected
+  await assertSucceeds(
+    aliceCol.doc("log_with_persona").set(validConsoleLog(ALICE_UID, { personaTag: "CALM_STRATEGIST" }))
+  );
+  await assertFails(
+    aliceCol.doc("log_bad_persona").set(validConsoleLog(ALICE_UID, { personaTag: "P".repeat(41) }))
+  );
 });
 
+function validOperatorConfig(uid, overrides = {}) {
+  const nowPast = new Date(Date.now() - 10000);
+  return {
+    userId: uid,
+    activePersona: "CALM_STRATEGIST",
+    guardConfig: {
+      maxConsecutiveIdentical: 4,
+      maxBurstCommands: 10,
+      burstWindowSeconds: 5,
+      minFeedbackIntervalMs: 350,
+      maxQuickReentries: 2,
+      maxLoopTurns: 6,
+      maxActionsPerSession: 15,
+      actionCooldownMs: 600,
+      maxRetryCount: 2,
+      retryBackoffMs: 800,
+      commandTimeoutSeconds: 25,
+      visionTimeoutSeconds: 35,
+    },
+    personaOverrides: {
+      CALM_STRATEGIST: {
+        pitch: 1.05,
+        speechRate: 1.1,
+        prefix: "Elena: ",
+        tagline: "Measured & calm",
+        toneDirective: "Adopt a crisp analytical tone.",
+        sampleLine: "Ready for orders.",
+      },
+    },
+    createdAt: nowPast,
+    updatedAt: nowPast,
+    ...overrides,
+  };
+}
 
+test("Owner: console_config/operator create, update, validation & cross-user isolation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const cfgRef = aliceDb.collection("users").doc(ALICE_UID).collection("console_config").doc("operator");
 
+  // Valid create & read
+  await assertSucceeds(cfgRef.set(validOperatorConfig(ALICE_UID)));
+  await assertSucceeds(cfgRef.get());
+
+  // Valid partial update
+  await assertSucceeds(
+    cfgRef.update({
+      activePersona: "VILLAIN",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Singleton list denied even for owner
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).collection("console_config").get());
+
+  // Wrong doc ID denied
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("console_config").doc("other").set(
+      validOperatorConfig(ALICE_UID)
+    )
+  );
+
+  // Invalid persona enum denied
+  await assertFails(
+    cfgRef.update({
+      activePersona: "UNKNOWN_AGENT",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Out-of-bounds guardConfig denied
+  await assertFails(
+    cfgRef.update({
+      guardConfig: {
+        ...validOperatorConfig(ALICE_UID).guardConfig,
+        maxRetryCount: 99,
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Out-of-bounds persona pitch denied
+  await assertFails(
+    cfgRef.update({
+      personaOverrides: {
+        VILLAIN: {
+          pitch: 3.0,
+          speechRate: 1.0,
+          prefix: "Ha!",
+          tagline: "Evil",
+          toneDirective: "Dramatic",
+          sampleLine: "Obey.",
+        },
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Unknown persona key denied
+  await assertFails(
+    cfgRef.update({
+      personaOverrides: {
+        ROGUE: {
+          pitch: 1.0,
+          speechRate: 1.0,
+          prefix: "",
+          tagline: "",
+          toneDirective: "",
+          sampleLine: "",
+        },
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Cross-user Bob denied
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const bobRef = bobDb.collection("users").doc(ALICE_UID).collection("console_config").doc("operator");
+  await assertFails(bobRef.get());
+  await assertFails(bobRef.set(validOperatorConfig(BOB_UID)));
+  await assertFails(bobRef.delete());
+
+  // Owner delete allowed
+  await assertSucceeds(cfgRef.delete());
+});

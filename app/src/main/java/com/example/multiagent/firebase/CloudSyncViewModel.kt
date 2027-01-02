@@ -614,7 +614,12 @@ class CloudSyncViewModel(
         initialValue = CloudUiState.Loading,
       )
 
-  fun recordConsoleAuditLog(source: String, message: String, severity: String) {
+  fun recordConsoleAuditLog(
+    source: String,
+    message: String,
+    severity: String,
+    personaTag: String? = null,
+  ) {
     viewModelScope.launch {
       val result =
         repository.recordConsoleAuditLog(
@@ -622,9 +627,60 @@ class CloudSyncViewModel(
           source = source,
           message = message,
           severity = severity,
+          personaTag = personaTag,
         )
       result.onFailure { e ->
         Log.w(TAG, "Failed to sync console audit log to Firestore", e)
+      }
+    }
+  }
+
+  val operatorConfigState: StateFlow<CloudUiState<ConsoleOperatorConfigDoc?>> =
+    repository
+      .observeConsoleOperatorConfig(currentUserId)
+      .map<ConsoleOperatorConfigDoc?, CloudUiState<ConsoleOperatorConfigDoc?>> {
+        CloudUiState.Success(it)
+      }
+      .catch { error ->
+        val firestoreError =
+          generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) throw error
+        val rootError = firestoreError ?: error
+        Log.w(TAG, "Error observing operator console config", rootError)
+        emit(CloudUiState.Error(rootError.message ?: "Failed to sync operator config"))
+      }
+      .stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = CloudUiState.Loading,
+      )
+
+  fun pushOperatorConfig(
+    activePersona: com.example.multiagent.AgentPersona,
+    guardConfig: com.example.multiagent.guard.AgentGuardConfig,
+    personaOverrides: Map<com.example.multiagent.AgentPersona, com.example.multiagent.persona.PersonaOverride>,
+  ) {
+    val currentState = operatorConfigState.value
+    val knownExists =
+      when (currentState) {
+        is CloudUiState.Success -> currentState.data != null
+        else -> null
+      }
+    viewModelScope.launch {
+      _isSyncing.value = true
+      val result =
+        repository.saveConsoleOperatorConfig(
+          userId = currentUserId,
+          activePersonaName = activePersona.name,
+          guardConfigMap = OperatorConfigMapper.guardConfigToMap(guardConfig),
+          personaOverridesMap = OperatorConfigMapper.personaOverridesToMap(personaOverrides),
+          knownExists = knownExists,
+        )
+      _isSyncing.value = false
+      result.onFailure { e ->
+        Log.w(TAG, "Failed to sync operator config to Firestore", e)
       }
     }
   }

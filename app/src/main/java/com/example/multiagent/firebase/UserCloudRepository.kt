@@ -56,6 +56,9 @@ class UserCloudRepository(
   private fun consoleAuditLogsCollectionRef(userId: String) =
     db.collection("users").document(userId).collection("console_audit_logs")
 
+  private fun consoleOperatorConfigDocRef(userId: String) =
+    db.collection("users").document(userId).collection("console_config").document(OPERATOR_CONFIG_DOC_ID)
+
   fun observeSettings(userId: String): Flow<UserSettingsDoc?> = flow {
     val uid = requireUserId()
     check(uid == userId) { "Signed-in user changed; refusing cross-user read." }
@@ -744,6 +747,7 @@ class UserCloudRepository(
     source: String,
     message: String,
     severity: String,
+    personaTag: String? = null,
   ): Result<String> {
     var docPath = "users/$userId/console_audit_logs"
     return try {
@@ -757,23 +761,99 @@ class UserCloudRepository(
           "INFO", "SUCCESS", "BLOCKED", "CRITICAL" -> severity
           else -> "INFO"
         }
+      val safePersonaTag = personaTag?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
 
       val docRef = consoleAuditLogsCollectionRef(uid).document()
       docPath = docRef.path
       val payload =
-        mapOf(
+        mutableMapOf<String, Any?>(
           "userId" to uid,
           "source" to safeSource,
           "message" to safeMessage,
           "severity" to safeSeverity,
+          "personaTag" to safePersonaTag,
           "createdAt" to FieldValue.serverTimestamp(),
-        )
+        ).filterValues { it != null }
       docRef.set(payload).await()
       Result.success(docRef.id)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
       handleFirestoreError(e, OperationType.CREATE, docPath)
+      Result.failure(e)
+    }
+  }
+
+  /**
+   * Streams the signed-in user's Command Console operator configuration singleton.
+   */
+  fun observeConsoleOperatorConfig(userId: String): Flow<ConsoleOperatorConfigDoc?> = flow {
+    val uid = requireUserId()
+    check(uid == userId) { "Signed-in user changed; refusing cross-user operator config read." }
+    val path = "users/$uid/console_config/$OPERATOR_CONFIG_DOC_ID"
+    emitAll(
+      consoleOperatorConfigDocRef(uid)
+        .snapshots()
+        .map { snapshot ->
+          snapshot.toObject(
+            ConsoleOperatorConfigDoc::class.java,
+            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE,
+          )
+        }
+        .catch { error ->
+          val firestoreError =
+            generateSequence(error) { it.cause }
+              .filterIsInstance<FirebaseFirestoreException>()
+              .firstOrNull()
+          if (firestoreError == null && error is CancellationException) throw error
+          val exceptionToLog = firestoreError ?: (error as? Exception)
+          if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(exceptionToLog, OperationType.GET, path)
+          }
+          throw error
+        }
+    )
+  }
+
+  /**
+   * Saves the signed-in user's active persona, guardrail config, and persona overrides
+   * to `users/{userId}/console_config/operator` with create/update parity.
+   */
+  suspend fun saveConsoleOperatorConfig(
+    userId: String,
+    activePersonaName: String,
+    guardConfigMap: Map<String, Long>,
+    personaOverridesMap: Map<String, Map<String, Any>>,
+    knownExists: Boolean? = null,
+  ): Result<Unit> {
+    var docPath = "users/$userId/console_config/$OPERATOR_CONFIG_DOC_ID"
+    return try {
+      val uid = requireUserId()
+      check(uid == userId) { "Signed-in user changed; refusing cross-user operator config write." }
+      val docRef = consoleOperatorConfigDocRef(uid)
+      docPath = docRef.path
+      val safePersona =
+        if (activePersonaName in ALLOWED_OPERATOR_PERSONAS) activePersonaName else "CALM_STRATEGIST"
+      val baseFields =
+        mutableMapOf<String, Any>(
+          "activePersona" to safePersona,
+          "guardConfig" to guardConfigMap,
+          "personaOverrides" to personaOverridesMap,
+          "updatedAt" to FieldValue.serverTimestamp(),
+        )
+      val exists = knownExists ?: docRef.get().await().exists()
+      if (exists) {
+        docRef.update(baseFields).await()
+      } else {
+        baseFields["userId"] = uid
+        baseFields["createdAt"] = FieldValue.serverTimestamp()
+        docRef.set(baseFields).await()
+      }
+      Result.success(Unit)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      handleFirestoreError(e, OperationType.WRITE, docPath)
       Result.failure(e)
     }
   }
@@ -811,6 +891,7 @@ class UserCloudRepository(
     const val PREFERENCES_DOC_ID = "preferences"
     const val ENROLLMENT_DOC_ID = "primary"
     const val VERIFICATION_STATE_DOC_ID = "primary"
+    const val OPERATOR_CONFIG_DOC_ID = "operator"
     const val NOTES_PAGE_SIZE = 30L
     const val MAX_NOTES_PAGE_SIZE = 50L
     const val AUDIT_EVENTS_PAGE_SIZE = 25L
@@ -819,5 +900,7 @@ class UserCloudRepository(
     const val MAX_CONSOLE_AUDIT_LOGS_PAGE_SIZE = 150L
     const val MAX_BATCH_SIZE = 450
     val ALLOWED_VOICE_LOCK_TTL_LONG = setOf(0L, 5L, 15L, 30L)
+    val ALLOWED_OPERATOR_PERSONAS =
+      setOf("VILLAIN", "CUTE_ROMANTIC", "CALM_STRATEGIST", "ENERGETIC_SCOUT")
   }
 }

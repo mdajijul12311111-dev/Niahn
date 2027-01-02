@@ -4,6 +4,7 @@ import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.example.multiagent.AgentPersona
+import com.example.multiagent.persona.PersonaOverride
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,6 +118,8 @@ class ConsoleTtsController(
     persona: AgentPersona,
     enabled: Boolean,
     forceSpeak: Boolean = false,
+    pitchOverride: Float? = null,
+    speechRateOverride: Float? = null,
   ) {
     if (!forceSpeak && !enabled) return
     val engine = textToSpeech
@@ -124,8 +127,13 @@ class ConsoleTtsController(
     val cleanText = sanitizeTextForSpeech(message)
     if (cleanText.isEmpty()) return
     runCatching {
-      engine.setPitch(persona.pitch.coerceIn(0.65f, 1.45f))
-      engine.setSpeechRate(persona.speechRate.coerceIn(0.70f, 1.40f))
+      val effectivePitch =
+        (pitchOverride ?: persona.pitch).coerceIn(PersonaOverride.MIN_PITCH, PersonaOverride.MAX_PITCH)
+      val effectiveRate =
+        (speechRateOverride ?: persona.speechRate)
+          .coerceIn(PersonaOverride.MIN_SPEECH_RATE, PersonaOverride.MAX_SPEECH_RATE)
+      engine.setPitch(effectivePitch)
+      engine.setSpeechRate(effectiveRate)
       val utteranceId = "console_cmd_${System.currentTimeMillis()}"
       val queued = engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
       if (queued == TextToSpeech.ERROR) {

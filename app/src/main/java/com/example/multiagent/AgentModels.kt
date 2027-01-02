@@ -78,6 +78,7 @@ data class AuditLogEntry(
   val source: String,
   val message: String,
   val severity: AuditSeverity,
+  val personaTag: String? = null,
 )
 
 object AuditLogger {
@@ -90,6 +91,11 @@ object AuditLogger {
   @Volatile private var onClearPersisted: (() -> Unit)? = null
   @Volatile private var onCloudPersistEntry: ((AuditLogEntry) -> Unit)? = null
   @Volatile private var onCloudClear: (() -> Unit)? = null
+  @Volatile private var activePersonaTag: String? = null
+
+  fun setActivePersona(persona: AgentPersona?) {
+    activePersonaTag = persona?.name
+  }
 
   fun attachPersistence(
     onPersist: (AuditLogEntry) -> Unit,
@@ -135,6 +141,7 @@ object AuditLogger {
     source: String,
     message: String,
     severity: AuditSeverity = AuditSeverity.INFO,
+    personaTag: String? = activePersonaTag,
   ) {
     val entry =
       AuditLogEntry(
@@ -143,6 +150,7 @@ object AuditLogger {
         source = source,
         message = message,
         severity = severity,
+        personaTag = personaTag,
       )
     _entries.update { current -> (listOf(entry) + current).take(MAX_ENTRIES) }
     runCatching { onPersistEntry?.invoke(entry) }

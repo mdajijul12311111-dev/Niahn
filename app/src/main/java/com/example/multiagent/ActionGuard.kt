@@ -26,11 +26,11 @@ sealed class GuardDecision {
  */
 class ActionGuard(
   private val clockMs: () -> Long = { SystemClock.elapsedRealtime() },
-  private val maxActionsPerSession: Int = 15,
+  private var maxActionsPerSession: Int = 15,
   private val maxActionsInWindow: Int = 5,
   private val rateWindowMs: Long = 10_000L,
-  private val minCooldownMs: Long = 600L,
-  private val maxConsecutiveRepeats: Int = 3,
+  private var minCooldownMs: Long = 600L,
+  private var maxConsecutiveRepeats: Int = 3,
   private val repeatWindowMs: Long = 15_000L,
 ) {
   companion object {
@@ -115,6 +115,17 @@ class ActionGuard(
         AuditSeverity.INFO,
       )
     }
+  }
+
+  @Synchronized
+  fun updateLimits(
+    maxActionsPerSession: Int,
+    minCooldownMs: Long,
+    maxConsecutiveRepeats: Int,
+  ) {
+    this.maxActionsPerSession = maxActionsPerSession.coerceIn(5, 60)
+    this.minCooldownMs = minCooldownMs.coerceIn(100L, 2_500L)
+    this.maxConsecutiveRepeats = maxConsecutiveRepeats.coerceIn(2, 10)
   }
 
   @Synchronized

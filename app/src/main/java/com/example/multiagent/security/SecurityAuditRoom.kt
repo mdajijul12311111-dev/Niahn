@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "security_audit_logs")
@@ -19,6 +21,17 @@ data class SecurityAuditEntity(
   val source: String,
   val message: String,
   val severity: String,
+  val personaTag: String? = null,
+)
+
+@Entity(tableName = "telemetry_samples")
+data class TelemetrySampleEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+  val timestampMs: Long = System.currentTimeMillis(),
+  val latencyMs: Long,
+  val succeeded: Boolean,
+  val source: String,
+  val isLoopTrigger: Boolean = false,
 )
 
 @Dao
@@ -33,12 +46,54 @@ interface SecurityAuditDao {
   suspend fun clearLogs()
 }
 
-@Database(entities = [SecurityAuditEntity::class], version = 1, exportSchema = false)
+@Dao
+interface TelemetrySampleDao {
+  @Query("SELECT * FROM telemetry_samples ORDER BY timestampMs DESC LIMIT :limit")
+  suspend fun getRecentSamples(limit: Int = 200): List<TelemetrySampleEntity>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertSample(sample: TelemetrySampleEntity)
+
+  @Query(
+    "DELETE FROM telemetry_samples WHERE id NOT IN " +
+      "(SELECT id FROM telemetry_samples ORDER BY timestampMs DESC LIMIT :keepCount)"
+  )
+  suspend fun pruneOldSamples(keepCount: Int = 200)
+
+  @Query("DELETE FROM telemetry_samples")
+  suspend fun clearSamples()
+}
+
+@Database(
+  entities = [SecurityAuditEntity::class, TelemetrySampleEntity::class],
+  version = 2,
+  exportSchema = false,
+)
 abstract class SecurityAuditDatabase : RoomDatabase() {
   abstract fun securityAuditDao(): SecurityAuditDao
+  abstract fun telemetrySampleDao(): TelemetrySampleDao
 
   companion object {
     @Volatile private var INSTANCE: SecurityAuditDatabase? = null
+
+    val MIGRATION_1_2: Migration =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE security_audit_logs ADD COLUMN personaTag TEXT")
+          db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS telemetry_samples (
+              id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+              timestampMs INTEGER NOT NULL,
+              latencyMs INTEGER NOT NULL,
+              succeeded INTEGER NOT NULL,
+              source TEXT NOT NULL,
+              isLoopTrigger INTEGER NOT NULL
+            )
+            """.trimIndent()
+          )
+        }
+      }
 
     fun getInstance(context: Context): SecurityAuditDatabase {
       return INSTANCE
@@ -49,6 +104,7 @@ abstract class SecurityAuditDatabase : RoomDatabase() {
                 SecurityAuditDatabase::class.java,
                 "security_audit.db",
               )
+              .addMigrations(MIGRATION_1_2)
               .fallbackToDestructiveMigration(dropAllTables = true)
               .build()
               .also { INSTANCE = it }
@@ -60,8 +116,20 @@ abstract class SecurityAuditDatabase : RoomDatabase() {
 class SecurityAuditRepository(private val dao: SecurityAuditDao) {
   val allLogs: Flow<List<SecurityAuditEntity>> = dao.getAllLogs()
 
-  suspend fun logEvent(source: String, message: String, severity: String) {
-    dao.insertLog(SecurityAuditEntity(source = source, message = message, severity = severity))
+  suspend fun logEvent(
+    source: String,
+    message: String,
+    severity: String,
+    personaTag: String? = null,
+  ) {
+    dao.insertLog(
+      SecurityAuditEntity(
+        source = source,
+        message = message,
+        severity = severity,
+        personaTag = personaTag,
+      )
+    )
   }
 
   suspend fun clear() {

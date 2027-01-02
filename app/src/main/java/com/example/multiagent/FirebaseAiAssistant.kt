@@ -127,6 +127,8 @@ class FirebaseAiAssistant {
     pinnedMemory: String,
     currentPackage: String?,
     busyModeEnabled: Boolean = false,
+    toneDirectiveOverride: String? = null,
+    promptPrefixOverride: String? = null,
     onPartialText: (String) -> Unit,
   ): String {
     val displayUserName = userName.trim()
@@ -138,16 +140,21 @@ class FirebaseAiAssistant {
       }
 
     val personaStyle =
-      when (persona) {
-        AgentPersona.VILLAIN -> "Adopt a dramatic, commanding villain-style flair (keep answers helpful and safe)."
-        AgentPersona.CUTE_ROMANTIC -> "Adopt a warm, gentle, affectionate tone."
-        AgentPersona.CALM_STRATEGIST -> "Adopt a calm, steady, analytical tone."
-        AgentPersona.ENERGETIC_SCOUT -> "Adopt a bright, upbeat, enthusiastic tone."
-      }
+      toneDirectiveOverride?.trim()?.takeIf { it.isNotEmpty() }
+        ?: when (persona) {
+          AgentPersona.VILLAIN -> "Adopt a dramatic, commanding villain-style flair (keep answers helpful and safe)."
+          AgentPersona.CUTE_ROMANTIC -> "Adopt a warm, gentle, affectionate tone."
+          AgentPersona.CALM_STRATEGIST -> "Adopt a calm, steady, analytical tone."
+          AgentPersona.ENERGETIC_SCOUT -> "Adopt a bright, upbeat, enthusiastic tone."
+        }
+    val effectivePrefix = promptPrefixOverride?.trim()?.takeIf { it.isNotEmpty() }
 
     val contextualPrompt = buildString {
       appendLine("[Context]")
       appendLine("Persona: ${persona.displayName} — $personaStyle")
+      if (effectivePrefix != null) {
+        appendLine("Preferred response opening prefix: $effectivePrefix")
+      }
       appendLine("User instruction: $userAddressInstruction")
       if (busyModeEnabled) {
         appendLine("Busy Mode: ON — keep responses brief, highlight urgent calls/messages first, and summarize clearly.")

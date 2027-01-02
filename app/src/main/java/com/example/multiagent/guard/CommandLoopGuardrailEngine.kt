@@ -73,13 +73,13 @@ sealed class LoopGuardrailDecision {
  */
 class CommandLoopGuardrailEngine(
   private val clockMs: () -> Long = { System.currentTimeMillis() },
-  private val maxConsecutiveIdentical: Int = 4,
+  private var maxConsecutiveIdentical: Int = 4,
   private val consecutiveWindowMs: Long = 20_000L,
   private val cycleWindowMs: Long = 30_000L,
-  private val maxBurstCommands: Int = 10,
-  private val burstWindowMs: Long = 5_000L,
-  private val minFeedbackIntervalMs: Long = 350L,
-  private val maxQuickReentries: Int = 2,
+  private var maxBurstCommands: Int = 10,
+  private var burstWindowMs: Long = 5_000L,
+  private var minFeedbackIntervalMs: Long = 350L,
+  private var maxQuickReentries: Int = 2,
   private val auditSink: ((source: String, message: String, severity: String) -> Unit)? = null,
 ) {
   companion object {
@@ -122,6 +122,24 @@ class CommandLoopGuardrailEngine(
     callback: ((source: String, message: String, severity: String) -> Unit)?
   ) {
     externalAuditCallback = callback
+  }
+
+  @Synchronized
+  fun updateConfig(config: AgentGuardConfig, logAudit: Boolean = false) {
+    val n = config.normalized()
+    maxConsecutiveIdentical = n.maxConsecutiveIdentical
+    maxBurstCommands = n.maxBurstCommands
+    burstWindowMs = n.burstWindowSeconds * 1_000L
+    minFeedbackIntervalMs = n.minFeedbackIntervalMs.toLong()
+    maxQuickReentries = n.maxQuickReentries
+    if (logAudit) {
+      emitAudit(
+        source = "LoopGuardrail",
+        message =
+          "Thresholds updated: consecutive=${n.maxConsecutiveIdentical}, burst=${n.maxBurstCommands}/${n.burstWindowSeconds}s, feedback=${n.minFeedbackIntervalMs}ms, reentries=${n.maxQuickReentries}",
+        severity = AuditSeverity.INFO,
+      )
+    }
   }
 
   @Synchronized

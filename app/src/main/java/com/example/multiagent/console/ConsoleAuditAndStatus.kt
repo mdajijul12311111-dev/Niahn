@@ -32,7 +32,10 @@ import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VoiceChat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,16 +63,10 @@ import com.example.R
 import com.example.multiagent.AuditLogEntry
 import com.example.multiagent.AuditSeverity
 import com.example.multiagent.MultiAgentUiState
+import com.example.multiagent.settings.AppLanguage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-enum class AuditFilter(val labelRes: Int) {
-  ALL(R.string.console_filter_all),
-  SUCCESS(R.string.console_filter_success),
-  BLOCKED(R.string.console_filter_blocked),
-  CRITICAL(R.string.console_filter_critical),
-}
 
 data class AgentCardUi(
   val title: String,
@@ -128,7 +125,13 @@ fun ConsoleHeader(
   voiceFeedbackEnabled: Boolean,
   onToggleVoiceFeedback: () -> Unit,
   onToggleDarkTheme: () -> Unit,
-  onOpenVoiceStudio: () -> Unit,
+  appLanguage: AppLanguage = AppLanguage.ENGLISH,
+  onToggleLanguage: () -> Unit = {},
+  operatorSyncLabel: String? = null,
+  showLegacyNavButtons: Boolean = false,
+  onOpenPersonaManager: () -> Unit = {},
+  onOpenGuardConfig: () -> Unit = {},
+  onOpenVoiceStudio: () -> Unit = {},
   onSignOut: () -> Unit,
 ) {
   val statusColor =
@@ -177,6 +180,28 @@ fun ConsoleHeader(
               if (voiceFeedbackEnabled) MaterialTheme.colorScheme.primary
               else MaterialTheme.colorScheme.onSurfaceVariant,
           )
+        }
+        if (showLegacyNavButtons) {
+          IconButton(
+            onClick = onOpenPersonaManager,
+            modifier = Modifier.testTag("open_persona_manager_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.RecordVoiceOver,
+              contentDescription = stringResource(R.string.console_open_persona_manager_cd),
+              tint = MaterialTheme.colorScheme.primary,
+            )
+          }
+          IconButton(
+            onClick = onOpenGuardConfig,
+            modifier = Modifier.testTag("open_guard_config_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.Tune,
+              contentDescription = stringResource(R.string.console_open_guard_config_cd),
+              tint = MaterialTheme.colorScheme.primary,
+            )
+          }
         }
         IconButton(
           onClick = onToggleDarkTheme,
@@ -228,17 +253,39 @@ fun ConsoleHeader(
           )
         }
       }
-      OutlinedButton(
-        onClick = onOpenVoiceStudio,
-        modifier = Modifier.heightIn(min = 48.dp).testTag("open_voice_studio_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.VoiceChat,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
+      if (!operatorSyncLabel.isNullOrBlank()) {
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+          Text(
+            text = operatorSyncLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+          )
+        }
+      }
+      if (showLegacyNavButtons) {
+        OutlinedButton(
+          onClick = onOpenVoiceStudio,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("open_voice_studio_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.VoiceChat,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(text = stringResource(R.string.console_open_studio), maxLines = 1)
+        }
+      } else {
+        LanguageSwitchChip(
+          language = appLanguage,
+          onToggle = onToggleLanguage,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text = stringResource(R.string.console_open_studio), maxLines = 1)
       }
     }
   }
@@ -266,7 +313,7 @@ fun GuardAlertAndMetrics(
       )
       MetricTile(
         label = stringResource(R.string.console_actions_label),
-        value = "${uiState.sessionActionCount}/15",
+        value = "${uiState.sessionActionCount}/${uiState.guardConfig.maxActionsPerSession}",
         modifier = Modifier.weight(1f),
       )
       MetricTile(
@@ -476,8 +523,9 @@ private fun AgentStatusCard(card: AgentCardUi, modifier: Modifier = Modifier) {
 fun AuditLogSection(
   logs: List<AuditLogEntry>,
   totalCount: Int,
-  selectedFilter: AuditFilter,
-  onSelectFilter: (AuditFilter) -> Unit,
+  queryState: AuditQueryState,
+  onQueryChange: (AuditQueryState) -> Unit,
+  onExportLogs: () -> Unit = {},
   onClearLogs: () -> Unit,
   cloudSyncState: AuditCloudSyncState = AuditCloudSyncState.Syncing,
   modifier: Modifier = Modifier,
@@ -493,14 +541,19 @@ fun AuditLogSection(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       AuditLogHeader(
+        filteredCount = logs.size,
         totalCount = totalCount,
-        selectedFilter = selectedFilter,
-        onSelectFilter = onSelectFilter,
+        queryState = queryState,
+        onQueryChange = onQueryChange,
+        onExportLogs = onExportLogs,
         onClearLogs = onClearLogs,
         cloudSyncState = cloudSyncState,
       )
       if (logs.isEmpty()) {
-        AuditLogEmptyState()
+        AuditLogEmptyState(
+          hasActiveFilters = totalCount > 0 && queryState.hasActiveFilters,
+          onResetFilters = { onQueryChange(queryState.cleared()) },
+        )
       } else {
         LazyColumn(
           modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -515,9 +568,11 @@ fun AuditLogSection(
 
 @Composable
 fun AuditLogHeader(
+  filteredCount: Int = 0,
   totalCount: Int,
-  selectedFilter: AuditFilter,
-  onSelectFilter: (AuditFilter) -> Unit,
+  queryState: AuditQueryState,
+  onQueryChange: (AuditQueryState) -> Unit,
+  onExportLogs: () -> Unit = {},
   onClearLogs: () -> Unit,
   cloudSyncState: AuditCloudSyncState = AuditCloudSyncState.Syncing,
 ) {
@@ -559,25 +614,45 @@ fun AuditLogHeader(
           modifier = Modifier.size(20.dp),
         )
         Text(
-          text = "${stringResource(R.string.audit_log_title)} ($totalCount)",
+          text =
+            if (queryState.hasActiveFilters) {
+              "${stringResource(R.string.audit_log_title)} (${stringResource(R.string.audit_filtered_count, filteredCount, totalCount)})"
+            } else {
+              "${stringResource(R.string.audit_log_title)} ($totalCount)"
+            },
           style = MaterialTheme.typography.titleMedium,
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
       }
-      TextButton(
-        onClick = onClearLogs,
-        enabled = totalCount > 0,
-        modifier = Modifier.heightIn(min = 48.dp).testTag("audit_log_clear_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Filled.DeleteOutline,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(stringResource(R.string.audit_log_clear))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+          onClick = onExportLogs,
+          enabled = totalCount > 0,
+          modifier = Modifier.testTag("audit_log_export_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Download,
+            contentDescription = stringResource(R.string.audit_log_export_cd),
+            tint =
+              if (totalCount > 0) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+          )
+        }
+        TextButton(
+          onClick = onClearLogs,
+          enabled = totalCount > 0,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("audit_log_clear_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.DeleteOutline,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(4.dp))
+          Text(stringResource(R.string.audit_log_clear))
+        }
       }
     }
     Surface(
@@ -616,26 +691,18 @@ fun AuditLogHeader(
         overflow = TextOverflow.Ellipsis,
       )
     }
-    Row(
-      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      AuditFilter.entries.forEach { filter ->
-        FilterChip(
-          selected = selectedFilter == filter,
-          onClick = { onSelectFilter(filter) },
-          label = { Text(stringResource(filter.labelRes)) },
-          modifier =
-            Modifier.heightIn(min = 48.dp)
-              .testTag("audit_filter_${filter.name.lowercase(Locale.ROOT)}"),
-        )
-      }
-    }
+    AuditLogSearchAndFilterControls(
+      queryState = queryState,
+      onQueryChange = onQueryChange,
+    )
   }
 }
 
 @Composable
-fun AuditLogEmptyState() {
+fun AuditLogEmptyState(
+  hasActiveFilters: Boolean = false,
+  onResetFilters: () -> Unit = {},
+) {
   Surface(
     shape = MaterialTheme.shapes.medium,
     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -653,10 +720,21 @@ fun AuditLogEmptyState() {
         modifier = Modifier.size(32.dp),
       )
       Text(
-        text = stringResource(R.string.audit_log_empty),
+        text =
+          stringResource(
+            if (hasActiveFilters) R.string.audit_no_matches_title else R.string.audit_log_empty
+          ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      if (hasActiveFilters) {
+        OutlinedButton(
+          onClick = onResetFilters,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("audit_empty_reset_filters_button"),
+        ) {
+          Text(stringResource(R.string.audit_no_matches_action))
+        }
+      }
     }
   }
 }
@@ -670,6 +748,9 @@ fun AuditLogRow(entry: AuditLogEntry) {
       AuditSeverity.BLOCKED -> MaterialTheme.colorScheme.secondary
       AuditSeverity.CRITICAL -> MaterialTheme.colorScheme.error
     }
+  val persona = remember(entry.id, entry.personaTag, entry.message, entry.source) {
+    resolveEntryPersona(entry)
+  }
   val timeText =
     remember(entry.timestampMs) {
       SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(entry.timestampMs))
@@ -713,6 +794,21 @@ fun AuditLogRow(entry: AuditLogEntry) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+          if (persona != null) {
+            Surface(
+              shape = MaterialTheme.shapes.small,
+              color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+            ) {
+              Text(
+                text = persona.displayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              )
+            }
+          }
         }
         Text(
           text = timeText,

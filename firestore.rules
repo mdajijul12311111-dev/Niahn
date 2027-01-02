@@ -257,6 +257,7 @@ service cloud.firestore {
                data.severity == 'BLOCKED' ||
                data.severity == 'CRITICAL'
              ) &&
+             (!('personaTag' in data) || (data.personaTag is string && data.personaTag.size() <= 40)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -267,11 +268,99 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        isValidId(logId) &&
                        incoming().keys().hasAll(['userId', 'source', 'message', 'severity', 'createdAt']) &&
-                       incoming().keys().hasOnly(['userId', 'source', 'message', 'severity', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'source', 'message', 'severity', 'personaTag', 'createdAt']) &&
                        isValidConsoleAuditLog(incoming());
 
       allow update: if false;
       allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    function isValidGuardConfigMap(cfg) {
+      return cfg is map &&
+             cfg.keys().hasAll([
+               'maxConsecutiveIdentical', 'maxBurstCommands', 'burstWindowSeconds',
+               'minFeedbackIntervalMs', 'maxQuickReentries', 'maxLoopTurns',
+               'maxActionsPerSession', 'actionCooldownMs', 'maxRetryCount',
+               'retryBackoffMs', 'commandTimeoutSeconds', 'visionTimeoutSeconds'
+             ]) &&
+             cfg.keys().hasOnly([
+               'maxConsecutiveIdentical', 'maxBurstCommands', 'burstWindowSeconds',
+               'minFeedbackIntervalMs', 'maxQuickReentries', 'maxLoopTurns',
+               'maxActionsPerSession', 'actionCooldownMs', 'maxRetryCount',
+               'retryBackoffMs', 'commandTimeoutSeconds', 'visionTimeoutSeconds'
+             ]) &&
+             cfg.maxConsecutiveIdentical is int && cfg.maxConsecutiveIdentical >= 2 && cfg.maxConsecutiveIdentical <= 10 &&
+             cfg.maxBurstCommands is int && cfg.maxBurstCommands >= 4 && cfg.maxBurstCommands <= 25 &&
+             cfg.burstWindowSeconds is int && cfg.burstWindowSeconds >= 2 && cfg.burstWindowSeconds <= 20 &&
+             cfg.minFeedbackIntervalMs is int && cfg.minFeedbackIntervalMs >= 100 && cfg.minFeedbackIntervalMs <= 1500 &&
+             cfg.maxQuickReentries is int && cfg.maxQuickReentries >= 1 && cfg.maxQuickReentries <= 5 &&
+             cfg.maxLoopTurns is int && cfg.maxLoopTurns >= 1 && cfg.maxLoopTurns <= 20 &&
+             cfg.maxActionsPerSession is int && cfg.maxActionsPerSession >= 5 && cfg.maxActionsPerSession <= 60 &&
+             cfg.actionCooldownMs is int && cfg.actionCooldownMs >= 100 && cfg.actionCooldownMs <= 2500 &&
+             cfg.maxRetryCount is int && cfg.maxRetryCount >= 0 && cfg.maxRetryCount <= 5 &&
+             cfg.retryBackoffMs is int && cfg.retryBackoffMs >= 200 && cfg.retryBackoffMs <= 3000 &&
+             cfg.commandTimeoutSeconds is int && cfg.commandTimeoutSeconds >= 3 && cfg.commandTimeoutSeconds <= 60 &&
+             cfg.visionTimeoutSeconds is int && cfg.visionTimeoutSeconds >= 10 && cfg.visionTimeoutSeconds <= 90;
+    }
+
+    function isValidPersonaOverrideEntry(entry) {
+      return entry is map &&
+             entry.keys().hasAll(['pitch', 'speechRate', 'prefix', 'tagline', 'toneDirective', 'sampleLine']) &&
+             entry.keys().hasOnly(['pitch', 'speechRate', 'prefix', 'tagline', 'toneDirective', 'sampleLine']) &&
+             entry.pitch is number && entry.pitch >= 0.5 && entry.pitch <= 1.8 &&
+             entry.speechRate is number && entry.speechRate >= 0.6 && entry.speechRate <= 1.6 &&
+             entry.prefix is string && entry.prefix.size() <= 120 &&
+             entry.tagline is string && entry.tagline.size() <= 60 &&
+             entry.toneDirective is string && entry.toneDirective.size() <= 280 &&
+             entry.sampleLine is string && entry.sampleLine.size() <= 200;
+    }
+
+    function isValidPersonaOverridesMap(mapData) {
+      return mapData is map &&
+             mapData.keys().hasOnly(['VILLAIN', 'CUTE_ROMANTIC', 'CALM_STRATEGIST', 'ENERGETIC_SCOUT']) &&
+             (!('VILLAIN' in mapData) || isValidPersonaOverrideEntry(mapData.VILLAIN)) &&
+             (!('CUTE_ROMANTIC' in mapData) || isValidPersonaOverrideEntry(mapData.CUTE_ROMANTIC)) &&
+             (!('CALM_STRATEGIST' in mapData) || isValidPersonaOverrideEntry(mapData.CALM_STRATEGIST)) &&
+             (!('ENERGETIC_SCOUT' in mapData) || isValidPersonaOverrideEntry(mapData.ENERGETIC_SCOUT));
+    }
+
+    function isValidConsoleOperatorConfig(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.activePersona is string && data.activePersona in [
+               'VILLAIN', 'CUTE_ROMANTIC', 'CALM_STRATEGIST', 'ENERGETIC_SCOUT'
+             ] &&
+             isValidGuardConfigMap(data.guardConfig) &&
+             isValidPersonaOverridesMap(data.personaOverrides) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/console_config/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId) && configId == 'operator';
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       configId == 'operator' &&
+                       incoming().keys().hasAll([
+                         'userId', 'activePersona', 'guardConfig', 'personaOverrides', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'activePersona', 'guardConfig', 'personaOverrides', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidConsoleOperatorConfig(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       configId == 'operator' &&
+                       isValidConsoleOperatorConfig(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activePersona', 'guardConfig', 'personaOverrides', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(configId) && configId == 'operator';
     }
   }
 }

@@ -1,6 +1,9 @@
 package com.example.multiagent.settings
 
 import android.content.Context
+import com.example.multiagent.AgentPersona
+import com.example.multiagent.guard.AgentGuardConfig
+import com.example.multiagent.persona.PersonaOverride
 
 class AppPreferences(context: Context) {
   private val prefs =
@@ -189,6 +192,98 @@ class AppPreferences(context: Context) {
     prefs?.edit()?.putStringSet(KEY_CONSOLE_BLOCKED_PACKAGES, HashSet(clean))?.apply()
   }
 
+  fun getAgentGuardConfig(): AgentGuardConfig {
+    val defaults = AgentGuardConfig.BALANCED
+    val p = prefs ?: return defaults
+    return AgentGuardConfig(
+        maxConsecutiveIdentical =
+          p.getInt(KEY_GUARD_MAX_CONSECUTIVE, defaults.maxConsecutiveIdentical),
+        maxBurstCommands = p.getInt(KEY_GUARD_MAX_BURST, defaults.maxBurstCommands),
+        burstWindowSeconds = p.getInt(KEY_GUARD_BURST_WINDOW_SEC, defaults.burstWindowSeconds),
+        minFeedbackIntervalMs =
+          p.getInt(KEY_GUARD_FEEDBACK_INTERVAL_MS, defaults.minFeedbackIntervalMs),
+        maxQuickReentries = p.getInt(KEY_GUARD_MAX_REENTRIES, defaults.maxQuickReentries),
+        maxLoopTurns = p.getInt(KEY_GUARD_MAX_LOOP_TURNS, defaults.maxLoopTurns),
+        maxActionsPerSession = p.getInt(KEY_GUARD_MAX_SESSION_ACTIONS, defaults.maxActionsPerSession),
+        actionCooldownMs = p.getInt(KEY_GUARD_ACTION_COOLDOWN_MS, defaults.actionCooldownMs),
+        maxRetryCount = p.getInt(KEY_GUARD_MAX_RETRY_COUNT, defaults.maxRetryCount),
+        retryBackoffMs = p.getInt(KEY_GUARD_RETRY_BACKOFF_MS, defaults.retryBackoffMs),
+        commandTimeoutSeconds =
+          p.getInt(KEY_GUARD_COMMAND_TIMEOUT_SEC, defaults.commandTimeoutSeconds),
+        visionTimeoutSeconds =
+          p.getInt(KEY_GUARD_VISION_TIMEOUT_SEC, defaults.visionTimeoutSeconds),
+      )
+      .normalized()
+  }
+
+  fun setAgentGuardConfig(config: AgentGuardConfig) {
+    val n = config.normalized()
+    prefs?.edit()
+      ?.putInt(KEY_GUARD_MAX_CONSECUTIVE, n.maxConsecutiveIdentical)
+      ?.putInt(KEY_GUARD_MAX_BURST, n.maxBurstCommands)
+      ?.putInt(KEY_GUARD_BURST_WINDOW_SEC, n.burstWindowSeconds)
+      ?.putInt(KEY_GUARD_FEEDBACK_INTERVAL_MS, n.minFeedbackIntervalMs)
+      ?.putInt(KEY_GUARD_MAX_REENTRIES, n.maxQuickReentries)
+      ?.putInt(KEY_GUARD_MAX_LOOP_TURNS, n.maxLoopTurns)
+      ?.putInt(KEY_GUARD_MAX_SESSION_ACTIONS, n.maxActionsPerSession)
+      ?.putInt(KEY_GUARD_ACTION_COOLDOWN_MS, n.actionCooldownMs)
+      ?.putInt(KEY_GUARD_MAX_RETRY_COUNT, n.maxRetryCount)
+      ?.putInt(KEY_GUARD_RETRY_BACKOFF_MS, n.retryBackoffMs)
+      ?.putInt(KEY_GUARD_COMMAND_TIMEOUT_SEC, n.commandTimeoutSeconds)
+      ?.putInt(KEY_GUARD_VISION_TIMEOUT_SEC, n.visionTimeoutSeconds)
+      ?.apply()
+  }
+
+  fun getPersonaOverrides(): Map<AgentPersona, PersonaOverride> {
+    val p = prefs ?: return emptyMap()
+    val result = mutableMapOf<AgentPersona, PersonaOverride>()
+    for (persona in AgentPersona.entries) {
+      val base = "${KEY_PERSONA_OVERRIDE_PREFIX}${persona.name}_"
+      if (!p.getBoolean("${base}enabled", false)) continue
+      val defaults = PersonaOverride.fromDefaults(persona)
+      val override =
+        PersonaOverride(
+            pitch = p.getFloat("${base}pitch", defaults.pitch),
+            speechRate = p.getFloat("${base}rate", defaults.speechRate),
+            prefix = p.getString("${base}prefix", defaults.prefix) ?: defaults.prefix,
+            tagline = p.getString("${base}tagline", defaults.tagline) ?: defaults.tagline,
+            toneDirective =
+              p.getString("${base}tone", defaults.toneDirective) ?: defaults.toneDirective,
+            sampleLine = p.getString("${base}sample", defaults.sampleLine) ?: defaults.sampleLine,
+          )
+          .normalized()
+      result[persona] = override
+    }
+    return result
+  }
+
+  fun setPersonaOverride(persona: AgentPersona, override: PersonaOverride) {
+    val n = override.normalized()
+    val base = "${KEY_PERSONA_OVERRIDE_PREFIX}${persona.name}_"
+    prefs?.edit()
+      ?.putBoolean("${base}enabled", true)
+      ?.putFloat("${base}pitch", n.pitch)
+      ?.putFloat("${base}rate", n.speechRate)
+      ?.putString("${base}prefix", n.prefix)
+      ?.putString("${base}tagline", n.tagline)
+      ?.putString("${base}tone", n.toneDirective)
+      ?.putString("${base}sample", n.sampleLine)
+      ?.apply()
+  }
+
+  fun clearPersonaOverride(persona: AgentPersona) {
+    val base = "${KEY_PERSONA_OVERRIDE_PREFIX}${persona.name}_"
+    prefs?.edit()
+      ?.remove("${base}enabled")
+      ?.remove("${base}pitch")
+      ?.remove("${base}rate")
+      ?.remove("${base}prefix")
+      ?.remove("${base}tagline")
+      ?.remove("${base}tone")
+      ?.remove("${base}sample")
+      ?.apply()
+  }
+
   companion object {
     private const val PREFS_NAME = "elena_ui_preferences"
     private const val KEY_DARK_THEME = "dark_theme"
@@ -213,6 +308,19 @@ class AppPreferences(context: Context) {
     private const val KEY_CONSOLE_PERSONA = "console_persona"
     private const val KEY_CONSOLE_VOICE_FEEDBACK = "console_voice_feedback_enabled"
     private const val KEY_CONSOLE_BLOCKED_PACKAGES = "console_blocked_packages"
+    private const val KEY_GUARD_MAX_CONSECUTIVE = "guard_max_consecutive"
+    private const val KEY_GUARD_MAX_BURST = "guard_max_burst"
+    private const val KEY_GUARD_BURST_WINDOW_SEC = "guard_burst_window_sec"
+    private const val KEY_GUARD_FEEDBACK_INTERVAL_MS = "guard_feedback_interval_ms"
+    private const val KEY_GUARD_MAX_REENTRIES = "guard_max_reentries"
+    private const val KEY_GUARD_MAX_LOOP_TURNS = "guard_max_loop_turns"
+    private const val KEY_GUARD_MAX_SESSION_ACTIONS = "guard_max_session_actions"
+    private const val KEY_GUARD_ACTION_COOLDOWN_MS = "guard_action_cooldown_ms"
+    private const val KEY_GUARD_MAX_RETRY_COUNT = "guard_max_retry_count"
+    private const val KEY_GUARD_RETRY_BACKOFF_MS = "guard_retry_backoff_ms"
+    private const val KEY_GUARD_COMMAND_TIMEOUT_SEC = "guard_command_timeout_sec"
+    private const val KEY_GUARD_VISION_TIMEOUT_SEC = "guard_vision_timeout_sec"
+    private const val KEY_PERSONA_OVERRIDE_PREFIX = "persona_override_"
     const val DEFAULT_COMMAND_TIMEOUT_SEC = 6
     const val DEFAULT_HANGOUT_TIMEOUT_SEC = 180
     const val DEFAULT_LIVE_TIMEOUT_SEC = 600

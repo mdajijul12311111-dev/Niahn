@@ -7,23 +7,31 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.multiagent.console.ExecutionTelemetrySample
+import com.example.multiagent.guard.AgentGuardConfig
 import com.example.multiagent.guard.CommandLoopGuardrailEngine
 import com.example.multiagent.guard.LoopGuardrailDecision
 import com.example.multiagent.guard.LoopGuardrailStatus
 import com.example.multiagent.guard.LoopGuardrailUiState
+import com.example.multiagent.persona.PersonaOverride
+import com.example.multiagent.persona.resolve
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 private const val TAG = "MultiAgentViewModel"
 private const val DEFAULT_MAX_LOOP_TURNS = 6
 private const val MAX_HISTORY_ENTRIES = 60
+private const val MAX_TELEMETRY_SAMPLES = 120
 
 enum class AgentChannelRole(val label: String) {
   USER("User"),
@@ -59,6 +67,9 @@ data class MultiAgentUiState(
   val communicationLog: List<AgentLoopMessage> = emptyList(),
   val lastGuardDecisionText: String? = null,
   val auditEntries: List<AuditLogEntry> = emptyList(),
+  val guardConfig: AgentGuardConfig = AgentGuardConfig.BALANCED,
+  val telemetrySamples: List<ExecutionTelemetrySample> = emptyList(),
+  val personaOverrides: Map<AgentPersona, PersonaOverride> = emptyMap(),
 )
 
 /**
@@ -75,6 +86,27 @@ interface GeminiAgentGateway {
     busyModeEnabled: Boolean,
     onPartialText: (String) -> Unit,
   ): String
+
+  suspend fun streamReplyWithTuning(
+    userMessage: String,
+    persona: AgentPersona,
+    userName: String,
+    pinnedMemory: String,
+    currentPackage: String?,
+    busyModeEnabled: Boolean,
+    toneDirectiveOverride: String?,
+    promptPrefixOverride: String?,
+    onPartialText: (String) -> Unit,
+  ): String =
+    streamReply(
+      userMessage = userMessage,
+      persona = persona,
+      userName = userName,
+      pinnedMemory = pinnedMemory,
+      currentPackage = currentPackage,
+      busyModeEnabled = busyModeEnabled,
+      onPartialText = onPartialText,
+    )
 
   suspend fun analyzeImage(
     bitmap: Bitmap,
@@ -106,6 +138,29 @@ private class FirebaseGeminiAgentGateway(
       onPartialText = onPartialText,
     )
 
+  override suspend fun streamReplyWithTuning(
+    userMessage: String,
+    persona: AgentPersona,
+    userName: String,
+    pinnedMemory: String,
+    currentPackage: String?,
+    busyModeEnabled: Boolean,
+    toneDirectiveOverride: String?,
+    promptPrefixOverride: String?,
+    onPartialText: (String) -> Unit,
+  ): String =
+    assistant.streamReply(
+      userMessage = userMessage,
+      persona = persona,
+      userName = userName,
+      pinnedMemory = pinnedMemory,
+      currentPackage = currentPackage,
+      busyModeEnabled = busyModeEnabled,
+      toneDirectiveOverride = toneDirectiveOverride,
+      promptPrefixOverride = promptPrefixOverride,
+      onPartialText = onPartialText,
+    )
+
   override suspend fun analyzeImage(bitmap: Bitmap, prompt: String): String =
     assistant.analyzeImage(bitmap = bitmap, prompt = prompt)
 
@@ -127,6 +182,8 @@ class MultiAgentViewModel(
 
   private val messageIdGen = AtomicLong(1L)
   private var activeAiJob: Job? = null
+  @Volatile private var onPersistTelemetry: ((ExecutionTelemetrySample) -> Unit)? = null
+  @Volatile private var onClearTelemetry: (() -> Unit)? = null
 
   private val _uiState =
     MutableStateFlow(
@@ -137,6 +194,7 @@ class MultiAgentViewModel(
         sessionActionCount = actionGuard.sessionActionCount.value,
         loopGuardrailState = loopGuardrail.uiState.value,
         auditEntries = AuditLogger.entries.value,
+        guardConfig = AgentGuardConfig.BALANCED.copy(maxLoopTurns = maxLoopTurnsDefault.coerceIn(1, 20)),
       )
     )
   val uiState: StateFlow<MultiAgentUiState> = _uiState.asStateFlow()
@@ -167,10 +225,44 @@ class MultiAgentViewModel(
         _uiState.update { it.copy(auditEntries = entries) }
       }
     }
+    AuditLogger.setActivePersona(_uiState.value.activePersona)
   }
 
   fun updatePersona(persona: AgentPersona) {
+    AuditLogger.setActivePersona(persona)
     _uiState.update { it.copy(activePersona = persona) }
+  }
+
+  fun hydratePersonaOverrides(overrides: Map<AgentPersona, PersonaOverride>) {
+    _uiState.update {
+      it.copy(personaOverrides = overrides.mapValues { (_, v) -> v.normalized() })
+    }
+  }
+
+  fun savePersonaOverride(persona: AgentPersona, override: PersonaOverride) {
+    val normalized = override.normalized()
+    _uiState.update { state ->
+      state.copy(personaOverrides = state.personaOverrides + (persona to normalized))
+    }
+    AuditLogger.log(
+      source = "PersonaManager",
+      message =
+        "[${persona.name}] Updated voice/tone profile (pitch=${"%.2f".format(normalized.pitch)}, rate=${"%.2f".format(normalized.speechRate)})",
+      severity = AuditSeverity.INFO,
+      personaTag = persona.name,
+    )
+  }
+
+  fun resetPersonaOverride(persona: AgentPersona) {
+    _uiState.update { state ->
+      state.copy(personaOverrides = state.personaOverrides - persona)
+    }
+    AuditLogger.log(
+      source = "PersonaManager",
+      message = "[${persona.name}] Reset persona voice & tone profile to defaults.",
+      severity = AuditSeverity.INFO,
+      personaTag = persona.name,
+    )
   }
 
   fun updateUserContext(
@@ -190,7 +282,43 @@ class MultiAgentViewModel(
   }
 
   fun setMaxLoopTurns(maxTurns: Int) {
-    _uiState.update { it.copy(maxLoopTurns = maxTurns.coerceIn(1, 20)) }
+    val clamped = maxTurns.coerceIn(AgentGuardConfig.MIN_LOOP_TURNS, AgentGuardConfig.MAX_LOOP_TURNS)
+    _uiState.update {
+      it.copy(
+        maxLoopTurns = clamped,
+        guardConfig = it.guardConfig.copy(maxLoopTurns = clamped),
+      )
+    }
+  }
+
+  fun applyGuardConfig(config: AgentGuardConfig, logAudit: Boolean = true) {
+    val normalized = config.normalized()
+    loopGuardrail.updateConfig(normalized, logAudit = logAudit)
+    actionGuard.updateLimits(
+      maxActionsPerSession = normalized.maxActionsPerSession,
+      minCooldownMs = normalized.actionCooldownMs.toLong(),
+      maxConsecutiveRepeats = normalized.maxConsecutiveIdentical,
+    )
+    _uiState.update {
+      it.copy(
+        maxLoopTurns = normalized.maxLoopTurns,
+        guardConfig = normalized,
+        lastGuardDecisionText =
+          "Config updated: turns=${normalized.maxLoopTurns}, retries=${normalized.maxRetryCount}, timeout=${normalized.commandTimeoutSeconds}s",
+      )
+    }
+    if (logAudit) {
+      AuditLogger.log(
+        source = "GuardConfig",
+        message =
+          "Applied config: loop=${normalized.maxConsecutiveIdentical}, burst=${normalized.maxBurstCommands}/${normalized.burstWindowSeconds}s, retries=${normalized.maxRetryCount}, timeout=${normalized.commandTimeoutSeconds}s",
+        severity = AuditSeverity.INFO,
+      )
+      appendMessage(
+        AgentChannelRole.GUARD,
+        "Updated thresholds: max ${normalized.maxLoopTurns} turns, ${normalized.maxRetryCount} retries, ${normalized.commandTimeoutSeconds}s timeout.",
+      )
+    }
   }
 
   fun engageKillSwitch(reason: String = "Manual kill switch engaged from MultiAgentViewModel") {
@@ -257,8 +385,14 @@ class MultiAgentViewModel(
    * Emergency [SafeAction.STOP] always bypasses locks and engages the kill switch immediately.
    */
   fun dispatchSafeAction(action: SafeAction, source: String = "USER"): GuardDecision {
+    val startNs = System.nanoTime()
     if (action == SafeAction.STOP) {
       engageKillSwitch("Emergency STOP action dispatched ($source)")
+      recordTelemetry(
+        latencyMs = (System.nanoTime() - startNs) / 1_000_000L,
+        succeeded = true,
+        source = "STOP",
+      )
       return GuardDecision.Allowed(action, _uiState.value.activePackage)
     }
 
@@ -270,23 +404,39 @@ class MultiAgentViewModel(
       )
     if (loopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
       val reason = loopDecision.incident.reasonBn
+      recordTelemetry(
+        latencyMs = (System.nanoTime() - startNs) / 1_000_000L,
+        succeeded = false,
+        source = action.displayName,
+        isLoopTrigger = true,
+      )
       _uiState.update { it.copy(lastGuardDecisionText = "LOOP_LOCK: $reason") }
       appendMessage(AgentChannelRole.GUARD, "Blocked action '${action.displayName}': $reason", isBlocked = true)
       return GuardDecision.Denied(GuardRule.REPEAT_LOOP, reason)
     }
 
     val guardDecision = actionGuard.evaluate(action, _uiState.value.activePackage)
+    val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
     when (guardDecision) {
       is GuardDecision.Allowed -> {
+        recordTelemetry(latencyMs = elapsedMs, succeeded = true, source = action.displayName)
+        val personaName = _uiState.value.activePersona.name
         AuditLogger.log(
           source = "MultiAgentViewModel",
-          message = "Action allowed: ${action.displayName} (pkg=${guardDecision.activePackage ?: "unknown"})",
+          message = "[$personaName] Action allowed: ${action.displayName} (pkg=${guardDecision.activePackage ?: "unknown"})",
           severity = AuditSeverity.SUCCESS,
+          personaTag = personaName,
         )
         _uiState.update { it.copy(lastGuardDecisionText = "ALLOWED: ${action.displayName}") }
         appendMessage(AgentChannelRole.EXECUTOR, "Executed safe action: ${action.displayName}")
       }
       is GuardDecision.Denied -> {
+        recordTelemetry(
+          latencyMs = elapsedMs,
+          succeeded = false,
+          source = action.displayName,
+          isLoopTrigger = guardDecision.rule == GuardRule.REPEAT_LOOP || guardDecision.rule == GuardRule.RATE_LIMIT,
+        )
         _uiState.update { it.copy(lastGuardDecisionText = "${guardDecision.rule.name}: ${guardDecision.reason}") }
         appendMessage(AgentChannelRole.GUARD, "Denied '${action.displayName}': ${guardDecision.reason}", isBlocked = true)
       }
@@ -328,6 +478,7 @@ class MultiAgentViewModel(
       val reason =
         snapshot.loopGuardrailState.activeIncident?.reasonBn
           ?: "লুপ গার্ড লকড আছে। এগিয়ে যেতে Manual Override প্রয়োজন।"
+      recordTelemetry(latencyMs = 0L, succeeded = false, source = "LoopGuard", isLoopTrigger = true)
       _uiState.update {
         it.copy(
           aiState = AiResponseState.Error(reason),
@@ -341,6 +492,7 @@ class MultiAgentViewModel(
     if (snapshot.activeLoopTurnCount >= snapshot.maxLoopTurns) {
       val msg =
         "এজেন্ট কমিউনিকেশন লুপের সর্বোচ্চ সীমা (${snapshot.maxLoopTurns} টার্ন) পূর্ণ হয়েছে। নতুন সেশন শুরু করতে রিসেট করুন।"
+      recordTelemetry(latencyMs = 0L, succeeded = false, source = "TurnBudget", isLoopTrigger = true)
       AuditLogger.log("MultiAgentViewModel", msg, AuditSeverity.BLOCKED)
       _uiState.update {
         it.copy(
@@ -360,6 +512,7 @@ class MultiAgentViewModel(
       )
     if (loopDecision is LoopGuardrailDecision.BlockedRequiresOverride) {
       val reason = loopDecision.incident.reasonBn
+      recordTelemetry(latencyMs = 0L, succeeded = false, source = "LoopGuard", isLoopTrigger = true)
       _uiState.update {
         it.copy(
           aiState = AiResponseState.Error(reason),
@@ -391,76 +544,155 @@ class MultiAgentViewModel(
     activeAiJob?.cancel()
     activeAiJob =
       viewModelScope.launch {
-        try {
-          val latestState = _uiState.value
-          val reply =
-            geminiGateway.streamReply(
-              userMessage = cleanPrompt,
-              persona = latestState.activePersona,
-              userName = latestState.userName,
-              pinnedMemory = latestState.pinnedMemory,
-              currentPackage = latestState.activePackage,
-              busyModeEnabled = latestState.busyModeEnabled,
-              onPartialText = { partial ->
-                _uiState.update { state ->
-                  state.copy(
-                    aiState = AiResponseState.Streaming(partial),
-                    chatTurns =
-                      state.chatTurns.map { turn ->
-                        if (turn.id == assistantTurnId) turn.copy(text = partial) else turn
-                      },
-                  )
-                }
-              },
-            )
+        val configSnapshot = _uiState.value.guardConfig.normalized()
+        val maxAttempts = configSnapshot.maxRetryCount + 1
+        val timeoutMs = configSnapshot.commandTimeoutSeconds * 1_000L
+        val promptStartNs = System.nanoTime()
 
-          if (reply.isNotBlank()) {
-            _uiState.update { state ->
-              state.copy(
-                isLoopRunning = false,
-                aiState = AiResponseState.Success(reply),
-                chatTurns =
-                  state.chatTurns.map { turn ->
-                    if (turn.id == assistantTurnId) turn.copy(text = reply) else turn
-                  },
-              )
+        for (attempt in 1..maxAttempts) {
+          try {
+            val latestState = _uiState.value
+            if (latestState.killSwitchEngaged) {
+              _uiState.update { it.copy(isLoopRunning = false) }
+              return@launch
             }
-            appendMessage(AgentChannelRole.ASSISTANT, reply)
-          } else {
-            val emptyErr = "Model returned an empty response."
+            val resolvedPersona =
+              latestState.activePersona.resolve(latestState.personaOverrides[latestState.activePersona])
+            val reply =
+              withTimeout(timeoutMs) {
+                geminiGateway.streamReplyWithTuning(
+                  userMessage = cleanPrompt,
+                  persona = latestState.activePersona,
+                  userName = latestState.userName,
+                  pinnedMemory = latestState.pinnedMemory,
+                  currentPackage = latestState.activePackage,
+                  busyModeEnabled = latestState.busyModeEnabled,
+                  toneDirectiveOverride =
+                    if (resolvedPersona.isCustomized) resolvedPersona.toneDirective else null,
+                  promptPrefixOverride =
+                    if (resolvedPersona.isCustomized) resolvedPersona.prefix else null,
+                  onPartialText = { partial ->
+                    _uiState.update { state ->
+                      state.copy(
+                        aiState = AiResponseState.Streaming(partial),
+                        chatTurns =
+                          state.chatTurns.map { turn ->
+                            if (turn.id == assistantTurnId) turn.copy(text = partial) else turn
+                          },
+                      )
+                    }
+                  },
+                )
+              }
+
+            val totalElapsedMs = (System.nanoTime() - promptStartNs) / 1_000_000L
+            if (reply.isNotBlank()) {
+              recordTelemetry(latencyMs = totalElapsedMs, succeeded = true, source = "Gemini")
+              _uiState.update { state ->
+                state.copy(
+                  isLoopRunning = false,
+                  aiState = AiResponseState.Success(reply),
+                  chatTurns =
+                    state.chatTurns.map { turn ->
+                      if (turn.id == assistantTurnId) turn.copy(text = reply) else turn
+                    },
+                )
+              }
+              appendMessage(AgentChannelRole.ASSISTANT, reply)
+            } else {
+              recordTelemetry(latencyMs = totalElapsedMs, succeeded = false, source = "Gemini")
+              val emptyErr = "Model returned an empty response."
+              _uiState.update { state ->
+                state.copy(
+                  isLoopRunning = false,
+                  aiState = AiResponseState.Error(emptyErr),
+                  chatTurns = state.chatTurns.filterNot { it.id == assistantTurnId && it.text.isBlank() },
+                )
+              }
+            }
+            return@launch
+          } catch (e: TimeoutCancellationException) {
+            if (attempt < maxAttempts && !_uiState.value.killSwitchEngaged) {
+              val backoff = configSnapshot.retryBackoffMs.toLong() * attempt
+              AuditLogger.log(
+                source = "MultiAgentViewModel",
+                message = "Command timed out after ${configSnapshot.commandTimeoutSeconds}s; retrying (${attempt + 1}/$maxAttempts) in ${backoff}ms.",
+                severity = AuditSeverity.INFO,
+              )
+              appendMessage(
+                AgentChannelRole.GUARD,
+                "Timeout (${configSnapshot.commandTimeoutSeconds}s). Retrying attempt ${attempt + 1}/$maxAttempts…",
+              )
+              delay(backoff)
+              continue
+            }
+            logError("Gemini streaming turn timed out", e)
+            recordTelemetry(
+              latencyMs = (System.nanoTime() - promptStartNs) / 1_000_000L,
+              succeeded = false,
+              source = "GeminiTimeout",
+            )
+            val msg = "Gemini request timed out after ${configSnapshot.commandTimeoutSeconds}s ($attempt/$maxAttempts attempts)."
+            AuditLogger.log("MultiAgentViewModel", msg, AuditSeverity.BLOCKED)
             _uiState.update { state ->
               state.copy(
                 isLoopRunning = false,
-                aiState = AiResponseState.Error(emptyErr),
+                aiState = AiResponseState.Error(msg),
                 chatTurns = state.chatTurns.filterNot { it.id == assistantTurnId && it.text.isBlank() },
               )
             }
-          }
-        } catch (e: TimeoutCancellationException) {
-          logError("Gemini streaming turn timed out", e)
-          _uiState.update { state ->
-            state.copy(
-              isLoopRunning = false,
-              aiState = AiResponseState.Error("Gemini request timed out. Please try again."),
-              chatTurns = state.chatTurns.filterNot { it.id == assistantTurnId && it.text.isBlank() },
+            appendMessage(AgentChannelRole.GUARD, msg, isBlocked = true)
+            return@launch
+          } catch (e: CancellationException) {
+            _uiState.update { it.copy(isLoopRunning = false) }
+            throw e
+          } catch (e: Exception) {
+            if (attempt < maxAttempts && isRetryableError(e) && !_uiState.value.killSwitchEngaged) {
+              val backoff = configSnapshot.retryBackoffMs.toLong() * attempt
+              AuditLogger.log(
+                source = "MultiAgentViewModel",
+                message = "Transient error (${e::class.java.simpleName}); retrying (${attempt + 1}/$maxAttempts) in ${backoff}ms.",
+                severity = AuditSeverity.INFO,
+              )
+              appendMessage(
+                AgentChannelRole.GUARD,
+                "Transient failure. Retrying attempt ${attempt + 1}/$maxAttempts…",
+              )
+              delay(backoff)
+              continue
+            }
+            logError("Gemini streaming turn failed", e)
+            recordTelemetry(
+              latencyMs = (System.nanoTime() - promptStartNs) / 1_000_000L,
+              succeeded = false,
+              source = "GeminiError",
             )
+            val msg = e.localizedMessage ?: "Gemini request failed."
+            _uiState.update { state ->
+              state.copy(
+                isLoopRunning = false,
+                aiState = AiResponseState.Error(msg),
+                chatTurns = state.chatTurns.filterNot { it.id == assistantTurnId && it.text.isBlank() },
+              )
+            }
+            appendMessage(AgentChannelRole.GUARD, "Gemini error: $msg", isBlocked = true)
+            return@launch
           }
-        } catch (e: CancellationException) {
-          _uiState.update { it.copy(isLoopRunning = false) }
-          throw e
-        } catch (e: Exception) {
-          logError("Gemini streaming turn failed", e)
-          val msg = e.localizedMessage ?: "Gemini request failed."
-          _uiState.update { state ->
-            state.copy(
-              isLoopRunning = false,
-              aiState = AiResponseState.Error(msg),
-              chatTurns = state.chatTurns.filterNot { it.id == assistantTurnId && it.text.isBlank() },
-            )
-          }
-          appendMessage(AgentChannelRole.GUARD, "Gemini error: $msg", isBlocked = true)
         }
       }
+  }
+
+  private fun isRetryableError(error: Exception): Boolean {
+    if (error is IOException) return true
+    val msg = error.message.orEmpty().lowercase()
+    return msg.contains("timeout") ||
+      msg.contains("deadline") ||
+      msg.contains("unavailable") ||
+      msg.contains("rate limit") ||
+      msg.contains("too many requests") ||
+      msg.contains("503") ||
+      msg.contains("504") ||
+      msg.contains("429")
   }
 
   /**
@@ -480,9 +712,13 @@ class MultiAgentViewModel(
     activeAiJob?.cancel()
     activeAiJob =
       viewModelScope.launch {
+        val visionTimeoutSec = _uiState.value.guardConfig.normalized().visionTimeoutSeconds
         _uiState.update { it.copy(isLoopRunning = true, aiState = AiResponseState.Loading) }
         try {
-          val result = geminiGateway.analyzeImage(bitmap, prompt)
+          val result =
+            withTimeout(visionTimeoutSec * 1_000L) {
+              geminiGateway.analyzeImage(bitmap, prompt)
+            }
           if (result.isNotBlank()) {
             _uiState.update { it.copy(isLoopRunning = false, aiState = AiResponseState.Success(result)) }
             appendMessage(AgentChannelRole.ASSISTANT, result)
@@ -494,7 +730,10 @@ class MultiAgentViewModel(
         } catch (e: TimeoutCancellationException) {
           logError("Vision analysis timed out", e)
           _uiState.update {
-            it.copy(isLoopRunning = false, aiState = AiResponseState.Error("Image analysis timed out. Please try again."))
+            it.copy(
+              isLoopRunning = false,
+              aiState = AiResponseState.Error("Image analysis timed out after ${visionTimeoutSec}s. Please try again."),
+            )
           }
         } catch (e: CancellationException) {
           _uiState.update { it.copy(isLoopRunning = false) }
@@ -530,6 +769,57 @@ class MultiAgentViewModel(
         lastGuardDecisionText = "Session cleared.",
       )
     }
+  }
+
+  fun attachTelemetrySink(
+    onPersist: (ExecutionTelemetrySample) -> Unit,
+    onClear: () -> Unit,
+  ) {
+    onPersistTelemetry = onPersist
+    onClearTelemetry = onClear
+  }
+
+  fun detachTelemetrySink() {
+    onPersistTelemetry = null
+    onClearTelemetry = null
+  }
+
+  fun hydrateTelemetrySamples(samples: List<ExecutionTelemetrySample>) {
+    if (samples.isEmpty()) return
+    _uiState.update { state ->
+      val combined =
+        (samples + state.telemetrySamples)
+          .distinctBy { "${it.timestampMs}|${it.source}|${it.latencyMs}|${it.succeeded}|${it.isLoopTrigger}" }
+          .sortedBy { it.timestampMs }
+          .takeLast(MAX_TELEMETRY_SAMPLES)
+      state.copy(telemetrySamples = combined)
+    }
+  }
+
+  fun clearTelemetryHistory() {
+    _uiState.update { it.copy(telemetrySamples = emptyList()) }
+    onClearTelemetry?.invoke()
+  }
+
+  private fun recordTelemetry(
+    latencyMs: Long,
+    succeeded: Boolean,
+    source: String,
+    isLoopTrigger: Boolean = false,
+  ) {
+    val sample =
+      ExecutionTelemetrySample(
+        id = messageIdGen.getAndIncrement(),
+        timestampMs = System.currentTimeMillis(),
+        latencyMs = latencyMs.coerceAtLeast(0L),
+        succeeded = succeeded,
+        source = source,
+        isLoopTrigger = isLoopTrigger,
+      )
+    _uiState.update { state ->
+      state.copy(telemetrySamples = (state.telemetrySamples + sample).takeLast(MAX_TELEMETRY_SAMPLES))
+    }
+    onPersistTelemetry?.invoke(sample)
   }
 
   private fun appendMessage(

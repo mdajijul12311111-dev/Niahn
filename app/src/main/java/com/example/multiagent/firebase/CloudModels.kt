@@ -105,8 +105,18 @@ data class ConsoleAuditLogDoc(
   val source: String = "",
   val message: String = "",
   val severity: String = "INFO",
+  val personaTag: String? = null,
   @ServerTimestamp val createdAt: Timestamp? = null,
 )
 
-
-
+@Keep
+@IgnoreExtraProperties
+data class ConsoleOperatorConfigDoc(
+  @DocumentId val id: String = "",
+  val userId: String = "",
+  val activePersona: String = "CALM_STRATEGIST",
+  val guardConfig: Map<String, Long> = emptyMap(),
+  val personaOverrides: Map<String, Map<String, Any>> = emptyMap(),
+  @ServerTimestamp val createdAt: Timestamp? = null,
+  @ServerTimestamp val updatedAt: Timestamp? = null,
+)

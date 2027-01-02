@@ -311,6 +311,10 @@
           "enum": ["INFO", "SUCCESS", "BLOCKED", "CRITICAL"],
           "description": "Severity level of the audit entry."
         },
+        "personaTag": {
+          "type": "string",
+          "description": "Optional active agent persona enum tag (e.g. CALM_STRATEGIST, VILLAIN)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -318,6 +322,41 @@
         }
       },
       "required": ["userId", "source", "message", "severity", "createdAt"]
+    },
+    "ConsoleOperatorConfig": {
+      "title": "ConsoleOperatorConfig",
+      "description": "Per-user synced Command Console configuration holding active persona, guardrail limits, and customized persona voice/tone overrides.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "activePersona": {
+          "type": "string",
+          "enum": ["VILLAIN", "CUTE_ROMANTIC", "CALM_STRATEGIST", "ENERGETIC_SCOUT"],
+          "description": "Active Command Console AgentPersona enum name."
+        },
+        "guardConfig": {
+          "type": "object",
+          "description": "Map of AgentGuardConfig threshold integers (loop protection, retry policy, execution timeouts)."
+        },
+        "personaOverrides": {
+          "type": "object",
+          "description": "Map keyed by AgentPersona name containing customized pitch, speechRate, prefix, tagline, toneDirective, and sampleLine."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "activePersona", "guardConfig", "personaOverrides", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -344,6 +383,10 @@
     "/users/{userId}/console_audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/ConsoleAuditLog" },
       "description": "Append-only per-user live Command Console audit log subcollection."
+    },
+    "/users/{userId}/console_config/{configId}": {
+      "schema": { "$ref": "#/entities/ConsoleOperatorConfig" },
+      "description": "Per-user Command Console operator config singleton stored at configId = 'operator'."
     }
   }
 }
